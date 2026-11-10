@@ -274,6 +274,12 @@ def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=N
     try:
         if e == "claude":
             yield from _stream_claude(ecfg["claude"], text, cwd, cancel, on_model, meter)
+        elif e == "openai" and openai_api.kind(ecfg["openai"]) == "chat" and cwd and (Path(cwd) / "source.pdf").exists():
+            # Like Claude Code's Read: the model opens text / page images only when it needs them.
+            from . import chat_tools
+            yield from openai_api.stream_tools(ecfg["openai"], text + "\n\n" + chat_tools.PROMPT_HINT, cancel, meter,
+                                               images, chat_tools.SPECS, lambda name, args: chat_tools.run(cwd, name, args),
+                                               chat_tools.MAX_ROUNDS)
         elif e == "openai":
             yield from openai_api.stream(ecfg["openai"], text, cancel, meter, images=images)
         else:  # codex 没有逐字输出，整段给；不拉起用户的 MCP 和用不到的功能（见 codex_lean）

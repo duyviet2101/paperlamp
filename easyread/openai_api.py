@@ -249,6 +249,86 @@ def stream(o: dict, text: str, cancel, meter=None, images: list[Path] | None = N
         yield from _strip_think(pieces)
 
 
+def stream_tools(o: dict, text: str, cancel, meter, images: list[Path] | None, tools: list[dict], run_tool,
+                 max_rounds: int = 8) -> Iterator[str]:
+    """/chat/completions with function tools: the model opens pages / text only when it decides to
+    (like Claude Code's Read). run_tool(name, arguments_json) -> (text, image_data_url | None).
+    Tool results live only inside this answer; they are not stored in the thread or resent later.
+    Endpoints that reject `tools` fall back to the plain stream."""
+    if kind(o) != "chat":
+        yield from stream(o, text, cancel, meter, images=images)
+        return
+    body = _body(o, text, images or [], True, 0.4)
+    body["tools"] = tools
+    said = False
+    for rnd in range(max_rounds + 1):
+        if cancel.is_set():
+            raise Cancelled()
+        if rnd == max_rounds:
+            body.pop("tools", None)  # last round: answer with what was gathered
+        try:
+            r = _open(o, body, True)
+        except urllib.error.HTTPError as e:
+            if rnd == 0 and e.code in (400, 404, 422) and "tool" in (getattr(e, "detail", "") or "").lower():
+                yield from stream(o, text, cancel, meter, images=images)
+                return
+            raise _http_error(e)
+        except Exception as e:  # noqa: BLE001
+            raise EngineError(tr("连不上接口：{err}", err=e))
+        calls: dict[int, dict] = {}
+        content: list[str] = []
+        state = {"finish": None}
+
+        def pieces(r=r, calls=calls, content=content, state=state):
+            for ev in _events(r, cancel):
+                if ev is None:
+                    return
+                if ev.get("error"):
+                    raise EngineError(tr("接口返回出错：{err}", err=ev["error"]))
+                if ev.get("usage") and meter is not None:
+                    meter.add(**usage.from_openai(ev))
+                choice = (ev.get("choices") or [{}])[0]
+                _check_finish(choice.get("finish_reason"))
+                state["finish"] = choice.get("finish_reason") or state["finish"]
+                delta = choice.get("delta") or {}
+                for tc in delta.get("tool_calls") or []:
+                    slot = calls.setdefault(tc.get("index", len(calls)), {"id": "", "name": "", "args": ""})
+                    slot["id"] = tc.get("id") or slot["id"]
+                    fn = tc.get("function") or {}
+                    slot["name"] += fn.get("name") or ""
+                    slot["args"] += fn.get("arguments") or ""
+                if delta.get("content"):
+                    content.append(delta["content"])
+                    yield delta["content"]
+
+        with r:
+            for piece in _strip_think(pieces()):
+                said = said or bool(piece.strip())
+                yield piece
+        if not calls:
+            if state["finish"] is None and not said:
+                raise EngineError(tr("接口连接提前结束，回答未完成，请重试。"))
+            return
+        if content and not "".join(content).endswith("\n"):
+            yield "\n\n"
+        ordered = [calls[k] for k in sorted(calls)]
+        for c in ordered:
+            c["id"] = c["id"] or "call_" + uuid.uuid4().hex[:12]
+        body["messages"].append({"role": "assistant", "content": "".join(content) or None, "tool_calls": [
+            {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in ordered]})
+        # Images go in a user message right after the tool results: many OpenAI-compatible relays
+        # stringify image parts inside role=tool (the model then sees base64 text, at huge token cost).
+        shown = []
+        for c in ordered:
+            result, image = run_tool(c["name"], c["args"])
+            if image:
+                shown += [{"type": "text", "text": result}, {"type": "image_url", "image_url": {"url": image}}]
+                result += " (image attached in the next message)"
+            body["messages"].append({"role": "tool", "tool_call_id": c["id"], "content": result})
+        if shown:
+            body["messages"].append({"role": "user", "content": shown})
+
+
 _DONE, _EMPTY, _PARTIAL = object(), object(), object()
 
 
