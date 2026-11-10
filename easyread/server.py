@@ -505,6 +505,12 @@ class Handler(BaseHTTPRequestHandler):
             if action == "chat-export":
                 from .chat_markdown import export
                 return self._json(200, export(ws, body))
+            if action == "translate-selection":  # ported from EasyRead PR #117
+                from . import selection
+                try:
+                    return self._json(200, selection.translate(ws, body))
+                except engines.EngineError as e:
+                    return self._json(502, {"error": str(e)})
             if action == "notehelp":
                 return notehelp.handle(self, ws, body)
             if action == "discussion_del":

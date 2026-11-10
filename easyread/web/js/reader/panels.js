@@ -434,9 +434,15 @@
   };
 
   /* ---------- 悬浮卡 ---------- */
-  let popHideT = null, popSticky = false;
+  let popHideT = null, popSticky = false, popCleanup = null;
+  function releasePopover() {
+    const cleanup = popCleanup; popCleanup = null;
+    if (cleanup) cleanup();
+  }
   PR.popover = function (anchor, html, opts) {
     if (!html) return;
+    releasePopover();
+    popCleanup = opts && opts.onClose;
     clearTimeout(popHideT);
     const pop = PR.$("#popover");
     pop.onclick = null;
@@ -450,7 +456,7 @@
     if (y + h > innerHeight - 10) y = r.top - h - 8;
     pop.style.left = x + "px"; pop.style.top = Math.max(58, y) + "px";
   };
-  PR.hidePopover = () => { clearTimeout(popHideT); PR.$("#popover").classList.remove("open"); };
+  PR.hidePopover = () => { releasePopover(); clearTimeout(popHideT); PR.$("#popover").classList.remove("open"); };
   PR.hidePopoverSoon = () => { if (popSticky) return; clearTimeout(popHideT); popHideT = setTimeout(PR.hidePopover, 220); };
   PR.$("#popover").addEventListener("mouseenter", () => clearTimeout(popHideT));
   PR.$("#popover").addEventListener("mouseleave", () => PR.hidePopoverSoon());
