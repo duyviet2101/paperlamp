@@ -192,6 +192,23 @@ MINDMAP_LANGUAGE_GUIDES = {
             "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
+    "vi": {
+        "name": "越南語（Tiếng Việt）",  # i18n-ok: model prompt content
+        "branches": [
+            "`Bối cảnh & Vấn đề nghiên cứu`：Research motivation, the core problem addressed, or limitations of existing methods.",  # i18n-ok: model prompt content
+            "`Kiến trúc & Cơ sở lý thuyết`：Overall system/model architecture, theoretical foundation, key components.",  # i18n-ok: model prompt content
+            "`Phương pháp & Cơ chế chính`：Algorithm workflow, key design choices, loss functions or mathematical formulations.",  # i18n-ok: model prompt content
+            "`Thiết kế thực nghiệm & Benchmark`：Benchmark tasks, datasets, baselines, evaluation metrics.",  # i18n-ok: model prompt content
+            "`Kết quả & Phát hiện chính`：Main empirical conclusions, SOTA comparisons, ablation insights.",  # i18n-ok: model prompt content
+            "`Đóng góp & Điểm mới`：Key academic contributions, methodological innovations, or practical value.",  # i18n-ok: model prompt content
+            "`Hạn chế & Hướng phát triển`：Scope boundaries, open problems, or future directions (skip if the paper does not mention them).",  # i18n-ok: model prompt content
+        ],
+        "lang_rule": (
+            "1. Generate every node (root, top-level branch names and all child nodes) in Vietnamese (Tiếng Việt).\n"
+            "2. Keep standard English academic terms and acronyms (e.g., Transformer, Self-Attention, BLEU, Zero-shot, SOTA, FLOPs) instead of awkward literal translations.\n"
+            "3. Strictly base content on the provided text; do not invent datasets, numbers or experimental results."
+        ),
+    },
     "zh-TW": {
         "name": "繁體中文（臺灣學術用語）",  # i18n-ok: model prompt content
         "branches": [
@@ -212,9 +229,15 @@ MINDMAP_LANGUAGE_GUIDES = {
 }
 
 
+def _out_lang() -> str:
+    from . import langs
+    code = langs.output_lang(None)
+    return "繁體中文（臺灣用語）" if code == "zh-TW" else langs.output_name(code)  # i18n-ok: model prompt
+
+
 def _mindmap_language_guide(meta: dict | None) -> tuple[str, dict]:
     from . import langs
-    target_lang = langs.of_paper(meta or {})
+    target_lang = langs.output_lang(meta or {})
     guide = MINDMAP_LANGUAGE_GUIDES.get(target_lang) or MINDMAP_LANGUAGE_GUIDES.get("zh-TW")
     return target_lang, guide
 
@@ -555,7 +578,7 @@ def _summary_worker(app):
                 papers = [{"paper_key": x["paper_key"], "title": str(x["paper"].get("title") or "")[:400],
                            "authors": str(x["paper"].get("authors") or "")[:500], "year": x["paper"].get("year"),
                            "venue": str(x["paper"].get("venue") or "")[:300], "abstract": str(x["paper"].get("abstract") or "")[:5000]} for x in valid]
-                prompt = "請使用繁體中文（臺灣用語）整理下列候選論文的來源摘要。每篇只根據該篇提供的資料，不補造結果、引用或出版資訊；缺少資訊請標示未提供。輸出 JSON 陣列，每個元素含 paper_key 與 summary_markdown，摘要以 Markdown 呈現研究問題、方法、結果與限制。\n" + json.dumps(papers, ensure_ascii=False)  # i18n-ok: 固定要求模型產生繁體中文摘要。
+                prompt = "請使用" + _out_lang() + "整理下列候選論文的來源摘要。每篇只根據該篇提供的資料，不補造結果、引用或出版資訊；缺少資訊請標示未提供。輸出 JSON 陣列，每個元素含 paper_key 與 summary_markdown，摘要以 Markdown 呈現研究問題、方法、結果與限制。\n" + json.dumps(papers, ensure_ascii=False)  # i18n-ok: 固定要求模型產生繁體中文摘要。
                 answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
                 output = engines.parse_json(answer)
                 unwrapped = _unwrap_json_list(output)
@@ -2285,7 +2308,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             raise ValueError("所選論文沒有可供整理的摘要。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         from . import chat_models, engines, usage
         cfg, model = chat_models.engine_cfg(config.load(), body.get("model"))
-        prompt = "請使用繁體中文（臺灣用語）整理下列已取得的論文摘要。只能整理提供的資料；不得補造研究結果、引用或論文資訊。缺少資料請標示「未提供」，推論請明確標示。使用 Markdown，包含研究問題、方法、結果與限制。\n\n" + json.dumps(selected, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        prompt = "請使用" + _out_lang() + "整理下列已取得的論文摘要。只能整理提供的資料；不得補造研究結果、引用或論文資訊。缺少資料請標示「未提供」，推論請明確標示。使用 Markdown，包含研究問題、方法、結果與限制。\n\n" + json.dumps(selected, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         meter = usage.Meter(cfg.get("engine", ""))
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
         return {"text": answer, "model": model.get("name", model.get("id", "")), "source_count": len(selected), "usage": meter.snapshot()}
@@ -2443,10 +2466,10 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             "你是一位學術研究導師。請根據下方已檢索到的候選論文清單，依研究目標規劃一份具備學習進階順序的閱讀路徑（由淺入深、由基礎到前沿，約 5 至 10 篇）。\n"  # i18n-ok: prompt
             "規則：\n"  # i18n-ok: prompt
             "1. 只能推薦清單中存在的論文 id，不得虛構論文或作者。\n"  # i18n-ok: prompt
-            "2. 角色（role）請依閱讀順序精準標註：如「基礎入門」、「先備背景」、「主流方法」、「起點核心」、「代表性研究」、「延伸探索」、「前沿突破」等。\n"  # i18n-ok: prompt
+            "2. 角色（role）請依閱讀順序精準標註：如「基礎入門」、「先備背景」、「主流方法」、「起點核心」、「代表性研究」、「延伸探索」、「前沿突破」等；role 名稱與 reason 一律使用" + _out_lang() + "。\n"  # i18n-ok: prompt
             "3. 理由（reason）請具體說明「為什麼要先讀這篇、它為後續論文建立了什麼概念或提供了什麼方法」。\n"  # i18n-ok: prompt
             "4. priority 請標記閱讀順序（1 為最先讀，數字依序遞增）。\n"  # i18n-ok: prompt
-            "5. 請使用繁體中文（臺灣用語）。輸出標準 JSON 陣列，每項包含 id、role、reason、priority。\n\n"  # i18n-ok: prompt
+            "5. 請使用" + _out_lang() + "。輸出標準 JSON 陣列，每項包含 id、role、reason、priority。\n\n"  # i18n-ok: prompt
             f"研究目標：{goal or '建立主題脈絡，由淺入深掌握核心研究'}\n"  # i18n-ok: prompt
             f"主題：{topic or str(start_paper.get('title') or '')}\n"  # i18n-ok: prompt
             f"候選論文：{json.dumps(source, ensure_ascii=False)}"  # i18n-ok: prompt
@@ -2518,7 +2541,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 f"摘要：{abstract}"  # i18n-ok: prompt
             )
         else:
-            prompt = "將使用者的繁體中文研究主題轉為 3 到 5 組精簡、可編輯的英文 OpenAlex 搜尋詞。保留標準學術術語；不擴張成未提及的研究方向。只輸出 JSON 陣列字串。\n主題：" + query  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            prompt = "將使用者的研究主題轉為 3 到 5 組精簡、可編輯的英文 OpenAlex 搜尋詞。保留標準學術術語；不擴張成未提及的研究方向。只輸出 JSON 陣列字串。\n主題：" + query  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
         suggestions = _unwrap_json_list(engines.parse_json(answer))
         if not isinstance(suggestions, list):
@@ -2533,7 +2556,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         cfg, model = chat_models.engine_cfg(config.load(), body.get("model"))
         meter = usage.Meter(cfg.get("engine", ""))
         source = {"title": str(work.get("title"))[:400], "abstract": str(work.get("abstract") or "")[:5000]}
-        prompt = "請用繁體中文說明這篇論文與使用者選擇的分類可能有何關聯。只能根據提供的標題與摘要；若資料不足，直接說明不足，不要替論文補造方法或成果。這是待審閱的 AI 解讀，不是資料來源證明。\n分類：" + category + "\n論文資料：" + json.dumps(source, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        prompt = "請用" + _out_lang() + "說明這篇論文與使用者選擇的分類可能有何關聯。只能根據提供的標題與摘要；若資料不足，直接說明不足，不要替論文補造方法或成果。這是待審閱的 AI 解讀，不是資料來源證明。\n分類：" + category + "\n論文資料：" + json.dumps(source, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
         return {"text": answer, "model": model.get("name", model.get("id", "")), "usage": meter.snapshot()}
     raise ValueError("不支援的研究工作區操作。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。

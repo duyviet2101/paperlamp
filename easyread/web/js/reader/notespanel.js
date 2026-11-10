@@ -713,13 +713,13 @@
     if (quote.formula) {
       lines.push("- **" + quote.label + "**");
       lines.push("  $$", ...String(quote.text).split("\n").map((line) => "  " + line), "  $$");
-      if (d.body) lines.push("  - **" + noteLabel + "：** " + markdownLines(d.body, "    ").join("\n")); // i18n-ok: Markdown formatting punctuation, not UI copy.
+      if (d.body) lines.push("  - **" + noteLabel + (PR.lang === "en" ? ":** " : "：** ") + markdownLines(d.body, "    ").join("\n")); // i18n-ok: Markdown formatting punctuation, not UI copy.
     } else if (quote.text) {
       lines.push("- **" + quote.label + "**");
-      lines.push("  > 「" + quote.text + "」"); // i18n-ok: Markdown quote punctuation, not UI copy.
-      if (d.body) lines.push("  - **" + noteLabel + "：** " + markdownLines(d.body, "    ").join("\n")); // i18n-ok: Markdown formatting punctuation, not UI copy.
+      lines.push("  > " + (PR.lang === "en" ? "“" + quote.text + "”" : "「" + quote.text + "」")); // i18n-ok: Markdown quote punctuation, not UI copy.
+      if (d.body) lines.push("  - **" + noteLabel + (PR.lang === "en" ? ":** " : "：** ") + markdownLines(d.body, "    ").join("\n")); // i18n-ok: Markdown formatting punctuation, not UI copy.
     } else if (d.body) {
-      lines.push("- **" + noteLabel + "：** " + markdownLines(d.body, "  ").join("\n")); // i18n-ok: Markdown formatting punctuation, not UI copy.
+      lines.push("- **" + noteLabel + (PR.lang === "en" ? ":** " : "：** ") + markdownLines(d.body, "  ").join("\n")); // i18n-ok: Markdown formatting punctuation, not UI copy.
     }
     return lines;
   }

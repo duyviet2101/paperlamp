@@ -1021,7 +1021,7 @@
       S.providerHasMore = previous.providerHasMore;
       if (S.results.length || S.authors.length) {
         S.stale = true;
-        S.staleError = "本次搜尋未完成，保留先前結果" + (previous.lastQuery && previous.lastQuery !== query ? "（先前查詢：「" + previous.lastQuery + "」）" : "") + "。"; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+        S.staleError = (previous.lastQuery && previous.lastQuery !== query ? PR.t("本次搜尋未完成，保留先前結果（先前查詢：「{q}」）。", { q: previous.lastQuery }) : PR.t("本次搜尋未完成，保留先前結果。")); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
       } else { S.stale = previous.stale; S.staleError = previous.staleError; }
     }
     if (requestId === S.searchRequestId) { S.loadingSearch = false; renderExplore(); }
@@ -1216,7 +1216,7 @@
     modal.onclick = (e) => {
       if (e.target === modal) { modal.hidden = true; return; }
       const remove = e.target.closest("[data-status-remove]"), add = e.target.closest("[data-status-add]");
-      if (add) { captureDraft(); values.push({ id: "custom-" + Math.random().toString(36).slice(2, 10), label: "新狀態", color: "#8b8b8b", builtin: false }); $(".rw-dialog-body", modal).innerHTML = draw(); return; } // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+      if (add) { captureDraft(); values.push({ id: "custom-" + Math.random().toString(36).slice(2, 10), label: PR.t("新狀態"), color: "#8b8b8b", builtin: false }); $(".rw-dialog-body", modal).innerHTML = draw(); return; } // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
       if (remove) {
         const id = remove.dataset.statusRemove, move = $('[data-status-move="' + CSS.escape(id) + '"]', modal)?.value;
         captureDraft(); moves[id] = move; values = values.filter((x) => x.id !== id); $(".rw-dialog-body", modal).innerHTML = draw();

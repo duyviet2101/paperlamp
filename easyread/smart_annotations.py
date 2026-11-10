@@ -336,6 +336,7 @@ def _prompt(title: str, mode: str, purpose: str, chunk: list[dict], overview: st
         '}]}\n'  # i18n-ok: model prompt
         f"quote 必須逐字從對應區塊的 TEXT 複製，不要翻譯、改寫、使用省略號（...）或自行補標點。note 與 reason 請{lang_rule}。anchor、key 只可使用來源標籤。最多輸出 {max_items} 筆。\n\n"  # i18n-ok: model prompt
         + "\n\n".join(records)
+        + langs.language_footer(meta)
     )
 
 

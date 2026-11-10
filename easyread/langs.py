@@ -13,6 +13,7 @@ TARGETS = {
     "es": ("Español", "西班牙语（Español）", "Spanish"),  # i18n-ok
     "fr": ("Français", "法语（Français）", "French"),  # i18n-ok
     "de": ("Deutsch", "德语（Deutsch）", "German"),  # i18n-ok
+    "vi": ("Tiếng Việt", "越南语（Tiếng Việt）", "Vietnamese"),  # i18n-ok
 }
 DEFAULT = "zh-TW"
 
@@ -63,6 +64,35 @@ def reply_lang(meta: dict | None) -> str:
         return prompt_name(DEFAULT)
     from . import i18n
     return prompt_name(DEFAULT) if i18n.lang() == "zh-TW" else "中文" if i18n.lang() == "zh" else "英文（English）"  # i18n-ok
+
+
+def output_lang(meta: dict | None = None) -> str:
+    """Language code for AI-generated content (mind map, deep analysis, research reports):
+    a translated paper uses its translation language; otherwise follow the interface language."""
+    meta = meta or {}
+    if meta.get("target") in TARGETS:
+        return meta["target"]
+    if meta.get("title_zh"):
+        return DEFAULT
+    from . import i18n
+    ui = i18n.lang()
+    return ui if ui in ("zh", "zh-TW") else "en"
+
+
+def output_name(code: str) -> str:
+    """Name of that language for prompts (English for en, otherwise the TARGETS prompt name)."""
+    if code == "en":
+        return "English"
+    return TARGETS[valid(code)][1] + " / " + TARGETS[valid(code)][2]
+
+
+def language_footer(meta: dict | None) -> str:
+    """Appended to Chinese-written prompts so non-Chinese output languages are not ignored."""
+    code = output_lang(meta)
+    if code in ("zh", "zh-TW"):
+        return ""
+    return (f"\n\nOUTPUT LANGUAGE: write all generated text (headings, notes, explanations) in {output_name(code)}. "
+            "Do not output Chinese. Quotes copied verbatim from the paper stay as they are.")
 
 
 def reply_language_rule(meta: dict | None) -> str:

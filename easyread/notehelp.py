@@ -117,7 +117,8 @@ def prompt(ws: Workspace, mode: str, note: str, engine: str) -> str:
     ann_block = f"讀者在正文中的劃線與批註：\n{annotations}\n\n" if annotations else ""  # i18n-ok 提示詞
     return (f"你正在幫讀者整理論文《{title}》的筆記。{langs.reply_language_rule(meta)}。{ASK[mode]}\n\n{paper}\n\n"  # i18n-ok
             + ann_block
-            + (f"讀者的筆記：\n<<<\n{note}\n>>>" if note.strip() else ""))  # i18n-ok
+            + (f"讀者的筆記：\n<<<\n{note}\n>>>" if note.strip() else "")  # i18n-ok
+            + langs.language_footer(meta))
 
 
 def is_local_model(ecfg: dict, m: dict) -> bool:

@@ -221,7 +221,7 @@
     if (!n) return;
     const answered = PR.repliesTo(nid).length > 0;
     if (n.kind === "question" && answered) return PR.chatAsk({ anchor: n.anchor, quote: n.quote, draft: "" });
-    const text = n.kind === "question" ? n.body : "這是我閱讀這段內容時寫的筆記，請點評：我的理解是否正確、是否遺漏或誤解，還可以從哪些方向思考。\n\n我的筆記：" + n.body;  // i18n-ok 發給模型的提示詞
+    const text = n.kind === "question" ? n.body : PR.t("這是我閱讀這段內容時寫的筆記，請點評：我的理解是否正確、是否遺漏或誤解，還可以從哪些方向思考。\n\n我的筆記：") + n.body;  // i18n-ok 發給模型的提示詞
     PR.chatAsk({ anchor: n.anchor, quote: n.quote, text, note: nid });
   };
   PR.on("job-finished", (j) => {

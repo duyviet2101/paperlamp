@@ -23,7 +23,19 @@ app.setPath("userData", paperReadUserData);
 startup.mark(app, "electron-entry");
 
 // 桌面版自己的幾句報錯跟系統語言走（介面語言由後端決定，見 easyread/i18n.py）
-const isZh = () => true; // PaperRead desktop defaults to Traditional Chinese.
+// Follow the interface language saved by the backend (prefs.json ui.lang); default stays Traditional Chinese.
+let zhCache;
+const isZh = () => {
+  if (zhCache !== undefined) return zhCache;
+  let choice = "zh-TW";
+  try {
+    const home = process.env.EASYREAD_HOME || path.join(os.homedir(), "PaperRead");
+    choice = (JSON.parse(fs.readFileSync(path.join(home, "prefs.json"), "utf8")).ui || {}).lang || "zh-TW";
+  } catch (_) { /* first run or unreadable prefs: keep the default */ }
+  if (choice === "auto") choice = app.getLocale() || "";
+  zhCache = /^zh/i.test(choice);
+  return zhCache;
+};
 let backend;
 let mainWindow;
 let backendReady;
@@ -210,7 +222,7 @@ ipcMain.handle("easyread:save-file", async (event, options = {}) => {
   trustedWindow(event);
   const filename = typeof options.filename === "string" && options.filename.trim() ? options.filename.trim() : "PaperRead-export.md";
   const encoded = typeof options.contentBase64 === "string" ? options.contentBase64 : "";
-  if (!encoded || encoded.length > 160 * 1024 * 1024) throw new Error("匯出內容無效或過大");
+  if (!encoded || encoded.length > 160 * 1024 * 1024) throw new Error(isZh() ? "匯出內容無效或過大" : "Export content is invalid or too large");
   const result = await dialog.showSaveDialog(mainWindow, {
     defaultPath: filename,
     filters: Array.isArray(options.filters) && options.filters.length ? options.filters : [{ name: "All files", extensions: ["*"] }],
