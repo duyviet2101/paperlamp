@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 import uuid
 from email.utils import parsedate_to_datetime
+from http.client import IncompleteRead
 from pathlib import Path
 from typing import Iterator
 
@@ -117,8 +118,23 @@ def _http_error(e: urllib.error.HTTPError) -> EngineError:
 
 
 # ---------- 一次拿到整段（翻译用） ----------
+class StreamInterrupted(EngineError):
+    """The stream ended before a completion marker (ported from EasyRead engines/stream_recovery.py)."""
+
+
+def _unsupported_stream(error) -> bool:
+    if error.code not in (400, 422):
+        return False
+    detail = (getattr(error, "detail", "") or "").lower()
+    return bool(re.search(r"\bstream(?:ing)?\b", detail) and
+                re.search(r"not supported|unsupported|not allowed|not implemented|must be false|only non.stream", detail))
+
+
 def complete(o: dict, prompt: str, images: list[Path], cancel=None, meter=None, json_mode: bool = False) -> str:
-    body = _body(o, prompt, images, False, 0.2 if kind(o) == "chat" and o.get("preset") != "ollama" else None, json_mode)
+    # Chat Completions are streamed and collected (EasyRead #88): a relay behind Cloudflare drops a request
+    # that sends no byte for ~100 s (HTTP 524), and one translation batch on a reasoning model takes minutes.
+    stream = kind(o) == "chat" and o.get("stream_translate", True) is not False
+    body = _body(o, prompt, images, stream, 0.2 if kind(o) == "chat" and o.get("preset") != "ollama" else None, json_mode)
     res = None
     attempts = max(1, min(4, int(o.get("request_attempts", 4))))
     for attempt in range(attempts):  # 限流、服务端错误、网络抖动：等一会儿再试
@@ -128,10 +144,15 @@ def complete(o: dict, prompt: str, images: list[Path], cancel=None, meter=None, 
             res = _fetch(o, body, cancel)
             break
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504) and attempt < attempts - 1:
+            if e.code in (429, 500, 502, 503, 504, 524) and attempt < attempts - 1:
                 _sleep(_retry_after(e.headers.get("Retry-After"), 5 * 2 ** attempt), cancel)
                 continue
             raise _http_error(e)
+        except (StreamInterrupted, IncompleteRead):
+            if attempt < min(1, attempts - 1):  # one quick retry for a dropped stream
+                _sleep(2, cancel)
+                continue
+            raise
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             if attempt < min(2, attempts - 1):
                 _sleep(5, cancel)
@@ -145,14 +166,12 @@ def complete(o: dict, prompt: str, images: list[Path], cancel=None, meter=None, 
 def _fetch(o: dict, body: dict, cancel) -> dict:
     """发请求、读完整个回答。请求放在线程里，点取消就不再等它（这次调用的回答丢掉），不然要等接口返回，常常一两分钟。"""
     if cancel is None:
-        with _open(o, body, False) as r:
-            return json.loads(r.read())
+        return _read(o, body, threading.Event())
     box: dict = {}
 
     def run():
         try:
-            with _open(o, body, False) as r:
-                box["res"] = json.loads(r.read())
+            box["res"] = _read(o, body, cancel)
         except BaseException as e:  # 原样交回主线程，限流重试、连不上这些分支照旧
             box["err"] = e
     t = threading.Thread(target=run, daemon=True)
@@ -164,6 +183,41 @@ def _fetch(o: dict, body: dict, cancel) -> dict:
     if "err" in box:
         raise box["err"]
     return box["res"]
+
+
+def _read(o: dict, body: dict, cancel) -> dict:
+    """One request → a Chat Completions-shaped result. Streams are collected; an endpoint that refuses
+    streaming is asked again without it, and the fallback sticks for the rest of this call."""
+    try:
+        r = _open(o, body, bool(body.get("stream")))
+    except urllib.error.HTTPError as e:
+        if not body.get("stream") or not _unsupported_stream(e):
+            raise
+        plain = {k: v for k, v in body.items() if k not in ("stream", "stream_options")}
+        body.clear()
+        body.update(plain)
+        r = _open(o, body, False)
+    with r:
+        headers = getattr(r, "headers", None)
+        if not body.get("stream") or headers is None or "json" in headers.get("Content-Type", ""):
+            return json.loads(r.read())  # endpoint ignored stream=true and answered in one piece
+        text, finish, used, model = [], None, None, None
+        for ev in _events(r, cancel):
+            if ev is None:
+                break
+            if ev.get("error"):
+                raise EngineError(tr("接口返回出错：{err}", err=ev["error"]))
+            used = ev.get("usage") or used
+            model = ev.get("model") or model
+            choice = (ev.get("choices") or [{}])[0]
+            finish = choice.get("finish_reason") or finish
+            text.append((choice.get("delta") or {}).get("content") or "")
+        if finish is None:
+            raise StreamInterrupted(tr("接口连接提前结束，回答未完成，请重试。"))
+        res = {"choices": [{"message": {"content": "".join(text)}, "finish_reason": finish}], "model": model}
+        if used:
+            res["usage"] = used
+        return res
 
 
 def _chat_text(res) -> str:
