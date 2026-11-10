@@ -10,6 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from . import batch_repair, blank_pages, codeblocks, consistency, engines, footnotes, front_context, langs, netcheck, page_check, pdfwork, prompts, prompts_en, segments, sentences, sources, terms, timing, xrefs
+from . import instructions
 from .checks import block_problems, tex_problems
 from .repair_guard import retains_content
 from .figures import normalize_figure, prepare_figures
@@ -155,7 +156,7 @@ def _fill_batch(ws: Workspace, cfg: dict, batch: list[int], cancel, say, meter=N
         return
     marked, ends = sentences.mark_items(blocks, items)  # 英文先按句插好 ‖，译文照着插，记句子对齐
     with timing.stage(meter, "translate"):
-        text = engines.run(cfg, prompts_en.fill(ws, batch, marked), ws.root, None, cancel, meter, json_mode=True)
+        text = engines.run(cfg, instructions.apply(prompts_en.fill(ws, batch, marked), cfg), ws.root, None, cancel, meter, json_mode=True)
     data = engines.parse_json(text)
     if not isinstance(data, dict) or not isinstance(data.get("zh"), dict):
         raise engines.EngineError(tr("模型输出的格式不对（缺 zh）"))
@@ -195,6 +196,8 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
     else:
         prompt = prompts.translate(ws, batch, mode, head, skip_head, peek, front_context.build(ws.root, batch[0]) if front else "")
     with timing.stage(meter, "translate"):
+        if not read:
+            prompt = instructions.apply(prompt, cfg)  # user translation preferences (EasyRead #89)
         text = engines.run(cfg, prompt, ws.root, images, cancel, meter, json_mode=True)
     try:
         data = engines.parse_json(text)
@@ -444,6 +447,7 @@ def answer(ws: Workspace, cfg: dict, note_id: str, cancel) -> None:
 
 def retranslate(ws: Workspace, cfg: dict, key: str, hint: str, cancel) -> None:
     prompt, en_ends = prompts.retranslate(ws, key, hint)
+    prompt = instructions.apply(prompt, cfg)
     data = engines.parse_json(engines.run(engines.for_translation(cfg), prompt, ws.root, None, cancel))
     zh = (data or {}).get("zh", "").strip() if isinstance(data, dict) else ""
     if not zh:

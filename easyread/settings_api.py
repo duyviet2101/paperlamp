@@ -9,6 +9,9 @@ def save_config(patch: dict) -> dict:
     patch.pop("library_dir", None)
     if "page_cap" in patch and (type(patch["page_cap"]) is not int or patch["page_cap"] < 0):
         raise ValueError(tr("页数确认上限必须是非负整数"))
+    if "translation_extra" in patch:
+        from . import instructions
+        patch["translation_extra"] = instructions.validate(patch["translation_extra"])
     if "target" in patch:
         patch["target"] = langs.valid(patch["target"])
     if isinstance(patch.get("openai"), dict):

@@ -2739,5 +2739,9 @@
   "迁移完成": "Move finished",
   "这个文件夹里没有 Zotero 的数据库（{db}）：{path}": "This folder has no Zotero database ({db}): {path}",
   "这个文件夹里的 PDF 超过 {n} 个，请分几次导入，每次选一个子文件夹": "This folder has more than {n} PDFs. Import it in parts, one subfolder at a time",
-  "选中文字过长，请分段翻译（每次最多 12000 字符）": "Selection is too long. Translate in sections (up to 12,000 characters at a time)."
+  "选中文字过长，请分段翻译（每次最多 12000 字符）": "Selection is too long. Translate in sections (up to 12,000 characters at a time).",
+  "例如：KV cache 保留英文，不翻译专业术语": "For example: keep KV cache and technical terms in English",
+  "翻译补充要求": "Additional translation instructions",
+  "翻译补充要求须为文字，最多 4000 字": "Translation instructions must be text of at most 4,000 characters",
+  "自动保存，应用于之后的翻译和重译；不改变已有译文。": "Saved automatically for future translations and retranslations; existing translations stay unchanged."
 }

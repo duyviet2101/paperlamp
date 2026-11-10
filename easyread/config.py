@@ -30,6 +30,7 @@ DEFAULTS = {
     "port": 8765,
     "engine": "claude",          # claude | codex（本机 CLI 无头）| openai（任意 OpenAI 兼容接口）| none
     "auto_translate": True,      # 导入后自动开始翻译
+    "translation_extra": "",     # user translation preferences added to translation prompts (EasyRead #89)
     "target": "zh-TW",           # Translation language is independent of the interface.
     "target_locale_v": 1,
     "check_updates": False,      # 個人 fork 未設定自己的發佈庫前，不檢查或套用 upstream 更新
