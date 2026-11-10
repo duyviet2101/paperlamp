@@ -85,7 +85,7 @@
       const en = PR.isEnKey(b.id);
       return "<" + tag + ' class="zh' + (en ? ' en-main" lang="en"' : '"') + ' data-key="' + b.id + '">' + (b.num ? '<span class="num">' + PR.esc(b.num) + "</span>" : "") +
         "<span>" + PR.md(PR.textFor(b.id), PR.footnoteOptions ? PR.footnoteOptions(b.id) : undefined) + "</span>" + staleTag(b.id) +
-        (b.en && !en ? '<span class="en-title" lang="en">' + PR.md(b.en, { cite: false, xref: false }) + "</span>" : "") + "</" + tag + ">";
+        (b.en && !en ? '<span class="en-title" lang="en">' + PR.md(b.en, { ...(PR.footnoteOptions ? PR.footnoteOptions(b.id) : {}), cite: false, xref: false }) + "</span>" : "") + "</" + tag + ">";
     },
     para: (b) => (b.role === "footnote" ? '<span class="footnote-label"><sup>' + PR.esc(b.num || "") + "</sup></span>" : "") + zhDiv(b.id) + enIfZh(b.id, b.en),
     list(b) {

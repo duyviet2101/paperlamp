@@ -139,12 +139,21 @@ def journal(ws: Workspace, line: str) -> None:
         f.write(f"{now_iso()[:19].replace('T', ' ')}  {line}\n")
 
 
-def _fill_problems(zh: dict) -> list[str]:
+def _restore_code(data: dict, ws: Workspace) -> dict:
+    """Recover SQL line breaks from the PDF text after normalizing a repaired batch (EasyRead 0e9c6b4)."""
+    codeblocks.restore_sql_lines(data.get("blocks", []), ws.root / "extract")
+    return data
+
+
+def _fill_problems(zh: dict, source=None) -> list[str]:
     # Fill responses use keys instead of blocks; table heads still need math checks.
     blocks = [{"id": k, "type": "table", "head": v} if k.endswith("#head") else
               {"id": k, "type": "para", "zh": v}
               for k, v in zh.items() if isinstance(v, str) or k.endswith("#head")]
-    return _problems({"blocks": blocks})
+    problems = _problems({"blocks": blocks})
+    for key, value in (source or {}).items():
+        problems.extend(footnotes.missing(key, zh.get(key), footnotes.markers(value)))
+    return problems
 
 
 def _fill_batch(ws: Workspace, cfg: dict, batch: list[int], cancel, say, meter=None) -> None:
@@ -160,7 +169,7 @@ def _fill_batch(ws: Workspace, cfg: dict, batch: list[int], cancel, say, meter=N
     data = engines.parse_json(text)
     if not isinstance(data, dict) or not isinstance(data.get("zh"), dict):
         raise engines.EngineError(tr("模型输出的格式不对（缺 zh）"))
-    problems = _fill_problems(data["zh"])
+    problems = _fill_problems(data["zh"], items)
     if problems:
         say(tr("第 {page} 页起有 {n} 处公式或格式问题，正在让模型修正", page=batch[0], n=len(problems)))
         try:
@@ -170,7 +179,7 @@ def _fill_batch(ws: Workspace, cfg: dict, batch: list[int], cancel, say, meter=N
                     "zh",
                     problems,
                     lambda prompt: engines.run(cfg, prompt, ws.root, None, cancel, meter, json_mode=True),
-                    lambda d: _fill_problems(d.get("zh", {})),
+                    lambda d: _fill_problems(d.get("zh", {}), items),
                 )
         except engines.EngineError as e:
             journal(ws, tr("第 {pages} 页修正失败，保留原译：{err}", pages=batch, err=e))
@@ -205,6 +214,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
         (ws.root / "extract" / f"failed-{batch[0]:03d}.txt").write_text(text, encoding="utf-8")
         raise
     data = _normalize(data, batch, _taken(ws, batch), ws.root / "extract")
+    codeblocks.restore_sql_lines(data["blocks"], ws.root / "extract")  # EasyRead 0e9c6b4
     expected_notes = footnotes.expected(ws, data["blocks"])
     problems = _problems(data) + footnotes.problems(data["blocks"], expected_notes, read)
     if problems:  # 给一次修的机会
@@ -217,7 +227,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
                     problems,
                     lambda prompt: engines.run(cfg, prompt, ws.root, None, cancel, meter, json_mode=True),
                     lambda candidate: _problems(candidate) + footnotes.problems(candidate.get("blocks", []), expected_notes, read),
-                    normalize=lambda d: _normalize(d, batch, _taken(ws, batch), ws.root / "extract"),
+                    normalize=lambda d: _restore_code(_normalize(d, batch, _taken(ws, batch), ws.root / "extract"), ws),
                 )
         except engines.EngineError as e:
             journal(ws, tr("第 {pages} 页修正失败，保留原译：{err}", pages=batch, err=e))

@@ -14,7 +14,6 @@ from .store import Workspace
 from .sentences import MATH_SPANS
 
 _CITE = re.compile(r"\[(\d+(?:\s*[,–-]\s*\d+)*)\]")
-# Match the same four delimiters as web/js/common/markup.js, display first.
 # Only strong TeX signals: do not guess whether ordinary words, prices or x/y
 # are formulas. Report the problem to the model; never guess formula boundaries.
 _BARE_TEX = re.compile(
