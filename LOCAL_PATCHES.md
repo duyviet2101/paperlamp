@@ -28,8 +28,22 @@ A tag `local-backup-<time>` marks the state before each update, and `git rebase 
    workspace and deep analysis), a few concatenated Chinese strings wrapped in `PR.t`, English punctuation in
    exported notes, and the desktop splash screen / error dialogs follow the saved interface language
    (`electron/main.cjs`, upstream forces Chinese).
-5. **Tooling**: `scripts/local_i18n_scan.py` finds Chinese UI strings the upstream checker misses
-   (it skips `easyread/research/`, `web/src/` and `i18n-ok` / `i18n-dom` lines); `scripts/local-update.sh`.
+5. **Features ported from EasyRead** (Edwardxlai/easyread, the original project PaperRead forked from):
+   selection translation + pronunciation, streamed translation requests with recovery, additional translation
+   instructions, Ctrl/Cmd + wheel font size, citation navigation/import, footnote-return and bibliography fixes.
+   The full list, what is already in PaperRead, and what does not apply is in `docs/easyread-sync.md`.
+6. **Tooling**: `scripts/local_i18n_scan.py` finds Chinese UI strings the upstream checker misses
+   (it skips `easyread/research/`, `web/src/` and `i18n-ok` / `i18n-dom` lines); `scripts/local-update.sh`; `scripts/local_port_easyread.py <commit>` applies an EasyRead commit with path mapping
+   and a three-way merge; `scripts/local_port_strings.py` copies English strings for ported code from EasyRead.
+
+## Receiving updates from both repositories
+
+- **PaperRead (origin)**: `scripts/local-update.sh` rebases the local commits automatically.
+- **EasyRead**: the same script fetches it and lists the commits after the marker in `docs/easyread-sync.md`.
+  For each useful one: `.venv/bin/python scripts/local_port_easyread.py <commit>` (add `--check` first), resolve
+  conflicts (keep PaperRead's design where it differs), `scripts/local_port_strings.py`, run tests, commit with
+  "(port EasyRead <sha>)" in the message, add a row to the ledger and move the marker. Then
+  `scripts/local-update.sh --build`.
 
 ## After an upstream update
 

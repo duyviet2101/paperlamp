@@ -5,6 +5,9 @@
 #   scripts/local-update.sh --continue # after resolving a rebase conflict: finish rebase, then test/build/install
 #   scripts/local-update.sh --build    # skip git, just test + build + install the current checkout
 #
+# EasyRead (Edwardxlai/easyread) cannot be merged (different layout). The script lists its new commits
+# since the marker in docs/easyread-sync.md; port useful ones with scripts/local_port_easyread.py.
+#
 # Patches are described in LOCAL_PATCHES.md. Nothing is pushed anywhere.
 set -euo pipefail
 
@@ -27,8 +30,10 @@ git_step() {
     echo "Working tree has uncommitted changes. Commit or stash them first:"; git status --short; exit 1
   fi
   git switch "$BRANCH"
-  say "Fetching upstream"
+  say "Fetching upstream (PaperRead) and EasyRead"
   git fetch origin
+  git remote get-url easyread >/dev/null 2>&1 || git remote add easyread https://github.com/Edwardxlai/easyread.git
+  git fetch -q easyread || echo "(could not fetch EasyRead; skipping its report)"
   local behind
   behind=$(git rev-list --count "HEAD..$UPSTREAM")
   echo "Upstream has $behind new commit(s)."
@@ -54,6 +59,18 @@ case "${1:-}" in
   --continue) git_step --continue ;;
   *) git_step ;;
 esac
+
+easyread_report() {
+  local mark
+  mark=$(sed -n 's/.*synced-through: \([0-9a-f]*\).*/\1/p' docs/easyread-sync.md 2>/dev/null | head -1)
+  if [ -n "$mark" ] && git rev-parse -q --verify "easyread/main" >/dev/null; then
+    local n
+    n=$(git rev-list --count --no-merges "$mark..easyread/main" 2>/dev/null || echo 0)
+    say "EasyRead: $n new commit(s) since $mark (review, then port with scripts/local_port_easyread.py <commit>)"
+    git log --no-merges --format='  %h %ad %s' --date=short "$mark..easyread/main" | head -40
+  fi
+}
+[ "${1:-}" = "--build" ] || easyread_report
 
 say "Installing dependencies"
 if command -v uv >/dev/null; then uv pip install -q --python "$PY" -e . pyinstaller; else "$PY" -m pip install -q -e . pyinstaller; fi
