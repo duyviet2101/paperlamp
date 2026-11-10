@@ -5,6 +5,7 @@ import json
 import re
 
 from . import emphasis, langs, links, sentences, xrefs
+from . import glossary
 from .store import Workspace
 
 
@@ -130,7 +131,7 @@ def _context(ws: Workspace, pages: list[int], new_blocks: bool = True, skip_head
     meta = paper.get("meta", {})
     blocks = paper.get("blocks", [])
     lines = [f"论文：{meta.get('title_en') or meta.get('source', '')}，共 {meta.get('page_count', '?')} 页。"]
-    gl = paper.get("glossary", [])
+    gl = glossary.valid_entries(paper.get("glossary"))  # old papers may hold malformed entries (EasyRead #147)
     if gl:
         lines.append("已有术语表（必须沿用）：" + "；".join(f"{g['en']} = {g['zh']}" for g in gl))
     heads = [f"{b.get('num', '')} {b.get('zh') or b.get('en', '')}".strip() for b in blocks if b.get("type") == "heading"]
@@ -303,7 +304,7 @@ def retranslate(ws: Workspace, key: str, hint: str) -> tuple[str, tuple | None]:
         if cut:
             en, ends = marked, (src.get("en", ""), cut)
     near = "\n".join(_block_text(x) for x in blocks[max(0, idx - 2): idx + 3] if x is not b)
-    gl = "；".join(f"{g['en']} = {g['zh']}" for g in paper.get("glossary", []))
+    gl = "；".join(f"{g['en']} = {g['zh']}" for g in glossary.valid_entries(paper.get("glossary")))
     target = langs.of_paper(paper.get("meta"))
     lead = _target_prompt(f"请重新翻译论文里的一段，译成{langs.prompt_name(target)}。", target)
     labels = _target_prompt("术语表：", target), _target_prompt("前后文（译文）：", target), _target_prompt("英文原文：", target), _target_prompt("现在的译文：", target)

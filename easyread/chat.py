@@ -19,6 +19,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import answer_styles, engines, netcheck, openai_api, usage
+from . import glossary
 from . import langs
 from .i18n import tr
 from .log import log
@@ -60,7 +61,7 @@ def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | N
             q = (r.get("quote") or "").strip()
             parts.append(f"[{r.get('anchor')}] " + (f"讀者選取：「{q[:800]}」\n  所在段落：" if q else "") + _block_text(b)[:1200])  # i18n-ok
         lines.append("讀者引用了這幾處（問題可能是在問它們之間的關係）：\n" + "\n".join(parts))  # i18n-ok
-    gl = paper.get("glossary", [])
+    gl = glossary.valid_entries(paper.get("glossary"))  # EasyRead #147
     if gl:
         lines.append("術語表：" + "；".join(f"{g['en']} = {g['zh']}" for g in gl[:80]))  # i18n-ok
     return "\n\n".join(lines)

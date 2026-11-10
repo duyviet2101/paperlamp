@@ -9,6 +9,7 @@ import json
 import threading
 
 from . import langs
+from . import glossary
 from . import chat, chat_models, config, engines
 from .i18n import tr
 from .log import log
@@ -61,7 +62,7 @@ def _source_block_text(b: dict) -> str:
 def _paper_text(ws: Workspace) -> str:
     paper = ws.load("paper")
     blocks = paper.get("blocks", [])
-    gl = paper.get("glossary", [])
+    gl = glossary.valid_entries(paper.get("glossary"))  # EasyRead #147
     out, used = [], 0
     if gl:
         gl_text = "已有術語表（專有名詞請依此對照）：\n" + "\n".join(f"- {g['en']} = {g['zh']}" for g in gl if g.get("en"))  # i18n-ok 提示詞
