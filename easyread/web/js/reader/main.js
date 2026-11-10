@@ -142,6 +142,7 @@
     PR.ls.get("pr-seen-" + PR.paperKey, (S.discussion.entries || []).map((e) => e.id)).forEach((id) => seen.add(id));
     PR.ls.set("pr-seen-" + PR.paperKey, Array.from(seen));
     PR.renderPaper();
+    PR.citationNav.setup();
     PR.renderInk && PR.renderInk();
     PR.setupDemo();  // 署名要放在论文标题下面，得等正文渲染出来
     PR.applyMarks();
@@ -160,7 +161,10 @@
     }, 80)).observe(PR.$("#paper"));
     PR.startPolling();
 
-    if (location.hash && document.getElementById(location.hash.slice(1))) {
+    const citationReturned = PR.citationNav.restore();  // per-visit citation position wins over ordinary progress
+    if (citationReturned) {
+      /* restored */
+    } else if (location.hash && document.getElementById(location.hash.slice(1))) {
       // 打开带 #段落 的链接：先跳过去，等字体、公式排好后再对一次中，免得排版变动把它挤偏
       const id = location.hash.slice(1);
       setTimeout(() => PR.jumpTo(id, { noBack: true, instant: true }), 200);

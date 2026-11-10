@@ -192,13 +192,14 @@
     if (open) PR.renderDrawer();
   };
   PR.$("#scrim").onclick = () => PR.toggleDrawer(false);
-  if (PR.store.mode !== "server") PR.$('[data-tab="recent"]').hidden = true;  // 离线单文件版没有文献库
+  if (PR.store.mode !== "server") { PR.$('[data-tab="recent"]').hidden = true; const c = PR.$('[data-tab="citations"]'); if (c) c.hidden = true; }  // 离线单文件版没有文献库
   PR.$(".drawer-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; PR.renderDrawer(); } });
 
   PR.renderDrawer = function () {
     PR.$$(".drawer-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
     const box = PR.$(".drawer-body");
-    box.innerHTML = ({ toc: tocHtml, terms: termsHtml, about: aboutHtml, recent: recentHtml })[tab]();
+    if (tab === "citations") { box.innerHTML = ""; PR.citationsDrawer(box); }
+    else box.innerHTML = ({ toc: tocHtml, terms: termsHtml, about: aboutHtml, recent: recentHtml })[tab]();
     box.className = "drawer-body " + tab;
   };
   /* 最近读过的论文：不用回文献库就能换一篇 */

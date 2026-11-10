@@ -218,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError(tr("文件太大"))
         return self.rfile.read(n) if n else b""
 
-    def _import_result(self, ws, fresh, translate_after, scope, read=False, model="", target=""):
+    def _import_result(self, ws, fresh, translate_after, scope, read=False, model="", target="", citation=None):
         # A failed first preparation still leaves a library entry. Re-importing
         # that PDF must retry preparation instead of silently skipping it.
         paper = ws.load("paper") or {}
@@ -228,7 +228,14 @@ class Handler(BaseHTTPRequestHandler):
             if translate_after and not read:
                 langs.remember(ws, target)  # 导入框里选的译文语言
             self.app.jobs.enqueue(ws, translate_after=translate_after, scope=scope, read=read, model=model)
-        return self._json(200, {"id": ws.id, "new": fresh, "queued": queued})
+        result = {"id": ws.id, "new": fresh, "queued": queued}
+        if citation:  # imported from a bibliography entry (EasyRead #131)
+            from . import citations
+            try:
+                citations.link_reference(self.app.lib, citation[0], citation[1], citation[2], ws.id)
+            except (ValueError, OSError) as e:
+                result["citation_error"] = str(e)
+        return self._json(200, result)
 
     # ---------- GET ----------
     def do_HEAD(self):
@@ -310,6 +317,9 @@ class Handler(BaseHTTPRequestHandler):
             if not ws:
                 return self._json(404, {"error": tr("没有这篇论文")})
             action = parts[4]
+            if action == "citations":  # EasyRead #131
+                from . import citations
+                return self._json(200, citations.graph_for(lib, ws.id))
             if action == "state":
                 if config.load().get("target") == "zh-TW" and app.location.status == "idle" and (ws.load("job") or {}).get("state") not in ("queued", "running"):
                     from . import traditional
@@ -490,6 +500,17 @@ class Handler(BaseHTTPRequestHandler):
             if not ws:
                 return self._json(404, {"error": tr("没有这篇论文")})
             action = parts[4]
+            if action in ("citation-import", "citation-import-pdf"):  # EasyRead #131
+                q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                if action == "citation-import":
+                    body = json.loads(self._body() or b"{}")
+                    data, name, meta = lib.fetch(body.get("ref", ""))
+                    ref_id, fingerprint = str(body.get("ref_id", "")), str(body.get("fingerprint", ""))
+                else:
+                    data, name, meta = self._body(), q.get("name", "paper.pdf"), None
+                    ref_id, fingerprint = q.get("ref_id", ""), q.get("fingerprint", "")
+                imported, fresh = lib.create_from_pdf(data, name, meta)
+                return self._import_result(imported, fresh, False, None, citation=(ws, ref_id, fingerprint))
             body = json.loads(self._body() or b"{}")
             if action == "chat" and len(parts) > 5:
                 sub, tid = parts[5], body.get("thread", "")
