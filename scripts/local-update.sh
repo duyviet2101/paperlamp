@@ -75,6 +75,7 @@ easyread_report() {
 say "Installing dependencies"
 if command -v uv >/dev/null; then uv pip install -q --python "$PY" -e . pyinstaller; else "$PY" -m pip install -q -e . pyinstaller; fi
 npm install --no-audit --no-fund --silent
+git checkout -- package-lock.json 2>/dev/null || true  # npm may rewrite the upstream lock file; keep the tree clean
 
 say "Running tests"
 "$PY" -m unittest discover -s tests -q
