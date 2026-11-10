@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Pull upstream PaperRead, replay our local patches (branch local/vi-en-tools), test, rebuild, install.
+#
+#   scripts/local-update.sh            # fetch + rebase + test + build + install
+#   scripts/local-update.sh --continue # after resolving a rebase conflict: finish rebase, then test/build/install
+#   scripts/local-update.sh --build    # skip git, just test + build + install the current checkout
+#
+# Patches are described in LOCAL_PATCHES.md. Nothing is pushed anywhere.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BRANCH="local/vi-en-tools"
+UPSTREAM="origin/main"
+APP="/Applications/PaperRead.app"
+cd "$ROOT"
+PY="$ROOT/.venv/bin/python"
+
+say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+
+git_step() {
+  if [ "${1:-}" = "--continue" ]; then
+    say "Continuing rebase"
+    GIT_EDITOR=true git rebase --continue
+    return
+  fi
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "Working tree has uncommitted changes. Commit or stash them first:"; git status --short; exit 1
+  fi
+  git switch "$BRANCH"
+  say "Fetching upstream"
+  git fetch origin
+  local behind
+  behind=$(git rev-list --count "HEAD..$UPSTREAM")
+  echo "Upstream has $behind new commit(s)."
+  git tag -f "local-backup-$(date +%Y%m%d-%H%M%S)" HEAD >/dev/null
+  say "Rebasing $BRANCH onto $UPSTREAM"
+  if ! git rebase "$UPSTREAM"; then
+    cat <<'EOF'
+
+Rebase stopped on a conflict. To resolve:
+  1. git status                       # see conflicted files
+  2. edit the files (for easyread/web/i18n/en.json keep BOTH sides' entries; it is a flat JSON object)
+  3. git add <files>
+  4. scripts/local-update.sh --continue
+To give up and return to the previous state:  git rebase --abort
+(A backup tag local-backup-<time> points at the pre-update commit.)
+EOF
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+  --build) ;;
+  --continue) git_step --continue ;;
+  *) git_step ;;
+esac
+
+say "Installing dependencies"
+if command -v uv >/dev/null; then uv pip install -q --python "$PY" -e . pyinstaller; else "$PY" -m pip install -q -e . pyinstaller; fi
+npm install --no-audit --no-fund --silent
+
+say "Running tests"
+"$PY" -m unittest discover -s tests -q
+"$PY" scripts/i18n_check.py >/dev/null || { "$PY" scripts/i18n_check.py | grep -v "用不到"; exit 1; }
+if ! "$PY" scripts/local_i18n_scan.py; then
+  echo "New Chinese UI strings above have no English yet. Add them to easyread/web/i18n/en.json, commit, then rerun with --build."
+  exit 1
+fi
+
+say "Building backend and app"
+"$PY" scripts/build_backend.py > build-backend.log 2>&1 || { tail -20 build-backend.log; exit 1; }
+npx electron-builder --mac dir --publish never > build-app.log 2>&1 || { tail -20 build-app.log; exit 1; }
+
+say "Installing to $APP"
+osascript -e 'quit app "PaperRead"' 2>/dev/null || true
+for _ in $(seq 1 20); do pgrep -f "$APP/Contents/MacOS/PaperRead" >/dev/null || break; sleep 1; done
+if [ -d "$APP" ]; then mv "$APP" "$HOME/.Trash/PaperRead-$(date +%Y%m%d-%H%M%S).app"; fi
+cp -R "$ROOT/dist/electron/mac-arm64/PaperRead.app" "$APP"
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+open -a "$APP"
+say "Done: $(git log --oneline -1)"

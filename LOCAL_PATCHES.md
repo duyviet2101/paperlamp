@@ -1,0 +1,41 @@
+# Local patches (branch `local/vi-en-tools`)
+
+This checkout tracks upstream `origin/main` (YuriyLin/PaperRead) and keeps a few local commits on top.
+Update, rebuild and reinstall the desktop app with:
+
+```bash
+scripts/local-update.sh
+```
+
+If the rebase stops on a conflict, resolve the files, `git add` them, then run `scripts/local-update.sh --continue`.
+A tag `local-backup-<time>` marks the state before each update, and `git rebase --abort` undoes a half-finished one.
+
+## What the patches change
+
+1. **API chat can open the paper by itself** (`easyread/chat_tools.py`, `openai_api.stream_tools`, `chat.stream`).
+   OpenAI-compatible `/chat/completions` models get four tools, used only when the model decides it needs them
+   (like Claude Code's Read): `read_paper`, `search_paper`, `view_page` (original PDF page, optional zoom region)
+   and `read_notes`. Images are sent as a user message right after the tool result, because relays such as
+   9router turn image parts inside `role=tool` into base64 text. Tool results live only inside one answer.
+   Endpoints that reject `tools` fall back to the plain stream. Test: `tests/test_chat_tools.py`.
+2. **Vietnamese translation target** (`vi` in `langs.TARGETS`, `PR.TARGETS` in `web/js/common/util.js`,
+   mind-map guide in `research_v2.py`).
+3. **AI-generated content follows the language** (`langs.output_lang`, `output_name`, `language_footer`):
+   a translated paper uses its translation language, otherwise the interface language. Applied to the mind map,
+   deep analysis, research comparison, candidate summaries, reading path, relation notes, note helper and smart
+   annotations. Upstream hard-codes Traditional Chinese in several of these prompts.
+4. **Full English interface**: about 90 missing English strings added to `web/i18n/en.json` (mostly the Research
+   workspace and deep analysis), a few concatenated Chinese strings wrapped in `PR.t`, English punctuation in
+   exported notes, and the desktop splash screen / error dialogs follow the saved interface language
+   (`electron/main.cjs`, upstream forces Chinese).
+5. **Tooling**: `scripts/local_i18n_scan.py` finds Chinese UI strings the upstream checker misses
+   (it skips `easyread/research/`, `web/src/` and `i18n-ok` / `i18n-dom` lines); `scripts/local-update.sh`.
+
+## After an upstream update
+
+- `local-update.sh` runs the unit tests, the upstream i18n check and `local_i18n_scan.py`. When the scan lists new
+  strings, add English for them to `easyread/web/i18n/en.json`, commit, then run `scripts/local-update.sh --build`.
+- If upstream adds a new prompt that says 繁體中文, route it through `langs.output_name(langs.output_lang(meta))`
+  the same way as `research_v2._out_lang()`.
+- The note editor bundle (`web/vendor/…`, source `web/src/`) is prebuilt upstream; `npm run build:editor` currently
+  fails upstream, so the script does not rebuild it.
