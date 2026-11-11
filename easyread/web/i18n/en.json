@@ -2777,5 +2777,7 @@
   "返回上一论文": "Back to previous paper",
   "选择 PDF": "Choose PDF",
   "部分论文数据无法读取，引用关系可能不完整。": "Some paper data could not be read, so citation links may be incomplete.",
-  "引用": "Citations"
+  "引用": "Citations",
+  "设为划词翻译": "Use for selection translation",
+  "划词翻译改回跟随问 AI": "Selection translation: follow Ask AI default"
 }

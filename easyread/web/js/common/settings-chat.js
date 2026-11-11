@@ -80,10 +80,11 @@
   function cardsHtml(s) {
     const list = s.chat.models, ti = transIndex(s);
     return '<div class="engine-cards mc-cards">' + list.map((m, i) => {
-      const def = s.chat.default === m.id, tr = i === ti;
-      const tags = (tr ? '<span class="badge ok">' + PR.t("翻译") + "</span>" : "") + (def ? '<span class="badge ok">' + PR.t("问 AI 默认") + "</span>" : "");
+      const def = s.chat.default === m.id, tr = i === ti, sel = !!s.chat.selection && s.chat.selection === m.id;
+      const tags = (tr ? '<span class="badge ok">' + PR.t("翻译") + "</span>" : "") + (def ? '<span class="badge ok">' + PR.t("问 AI 默认") + "</span>" : "") +
+        (sel ? '<span class="badge ok">' + PR.t("划词翻译") + "</span>" : "");
       const bad = m.ready === false ? '<span class="badge bad" title="' + PR.esc(m.hint || "") + '">' + PR.esc(m.hint || PR.t("还不能用")) + "</span>" : "";
-      return '<div class="mc' + (tr || def ? " on" : "") + (s.editing === m.id ? " editing" : "") + (m.ready === false ? " off" : "") + '" data-cm="more" data-i="' + i + '" draggable="true" role="button" tabindex="0" title="' + PR.t("点一下设置，拖动排序") + '">' +
+      return '<div class="mc' + (tr || def || sel ? " on" : "") + (s.editing === m.id ? " editing" : "") + (m.ready === false ? " off" : "") + '" data-cm="more" data-i="' + i + '" draggable="true" role="button" tabindex="0" title="' + PR.t("点一下设置，拖动排序") + '">' +
         '<span class="mc-more">' + PR.icon("more", "sm") + "</span>" +
         "<b>" + PR.esc(m.label || m.name) + "</b>" + PR.esc(m.source || "") +
         (tags || bad ? '<span class="mc-tags">' + tags + bad + "</span>" : "") + "</div>";
@@ -266,6 +267,10 @@
         PR.menu(b, [
           { label: PR.t("设为翻译"), icon: "sparkle", disabled: tr, fn: () => { useForTranslation(s, m); PR.saveModelSettings(); PR.settingsRender(); } },
           { label: PR.t("设为问 AI"), icon: "note", disabled: s.chat.default === m.id, fn: () => { s.chat.default = m.id; PR.saveModelSettings(); PR.settingsRender(); } },
+          // Selection translation model (local patch); choosing it again goes back to following the Ask AI default
+          s.chat.selection === m.id
+            ? { label: PR.t("划词翻译改回跟随问 AI"), icon: "sparkle", fn: () => { s.chat.selection = ""; PR.saveModelSettings(); PR.settingsRender(); } }
+            : { label: PR.t("设为划词翻译"), icon: "sparkle", fn: () => { s.chat.selection = m.id; PR.saveModelSettings(); PR.settingsRender(); } },
           { label: PR.t("测试此模型"), icon: "sparkle", fn: async () => {
             PR.toast(PR.t("正在让模型回一句话…"));
             try {
@@ -288,6 +293,7 @@
             if (!(await PR.confirm({ title: PR.t("删除“{name}”？", { name: m.label || m.name }), body: PR.t("已有的对话不受影响。"), ok: PR.t("删除"), danger: true }))) return;
             const at = list.indexOf(m); if (at >= 0) list.splice(at, 1);
             if (s.chat.default === m.id) s.chat.default = list[0].id;
+            if (s.chat.selection === m.id) s.chat.selection = "";
             if (s.editing === m.id) { s.editing = null; s.form = null; }
             PR.saveModelSettings(); PR.settingsRender();
           } },

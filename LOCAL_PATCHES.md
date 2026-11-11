@@ -48,6 +48,11 @@ A tag `local-backup-<time>` marks the state before each update, and `git rebase 
    `--serif-zh` at that font, so the original, the translation and references all use it (CJK falls back to the
    usual serif). All three are macOS system fonts with full Vietnamese; Charter (the default Serif here) is not.
 
+9. **Selection translation model and context** (`selection.py`, `chat_models.selection_id`, `settings_api`,
+   `settings-chat.js`). A model card can be marked "Selection translation" (`chat.selection`; empty or a deleted card
+   means the Ask AI default), so a cheaper model can explain selections. The prompt also carries the paper title and
+   the glossary entries whose English term occurs in the selection or its paragraph. Test: `tests/test_selection_translate.py`.
+
 ## Receiving updates from both repositories
 
 - **PaperRead (origin)**: `scripts/local-update.sh` rebases the local commits automatically.

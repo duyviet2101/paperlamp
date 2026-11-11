@@ -26,6 +26,8 @@ def save_chat_models(body: dict) -> dict:
         patch["models"] = chat_models.sanitize(body["models"])
     if body.get("default"):
         patch["default"] = str(body["default"])
+    if "selection" in body:  # selection translation model (local patch); "" = follow the Ask AI default
+        patch["selection"] = str(body.get("selection") or "")
     full = {"chat": patch}
     if isinstance(body.get("keys"), dict):  # 设置里给某家 API 填的 Key，和翻译那边共用
         keys = dict(config.load()["openai"].get("keys") or {})

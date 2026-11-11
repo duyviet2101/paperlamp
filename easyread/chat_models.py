@@ -81,6 +81,12 @@ def find(cfg: dict, mid: str | None) -> dict:
     return next((m for m in ms if m.get("id") == want), ms[0] if ms else DEFAULT_MODELS[0])
 
 
+def selection_id(cfg: dict) -> str:
+    """Card used for selection translation (local patch); empty or a removed card means the Ask AI default."""
+    want = str((cfg.get("chat") or {}).get("selection") or "")
+    return want if any(m.get("id") == want for m in models(cfg)) else ""
+
+
 def _key(cfg: dict, preset: str) -> str:
     o = cfg["openai"]
     keys = dict(o.get("keys") or {})
@@ -164,7 +170,7 @@ def listing(cfg: dict) -> dict:
                     "detail": (actual_of(m.get("model", "")) or m.get("model") or _claude_default()) if e == "claude"
                     else m.get("model") or (tr("{model}（跟随 Codex 默认）", model=codex_default_model()) if e == "codex" and codex_default_model() else "")})
     default = (cfg.get("chat") or {}).get("default") or (out[0]["id"] if out else "")
-    return {"models": out, "default": default, "translate": translation_id(cfg), "presets": [{"id": p["id"], "name": p["name"], "models": p.get("models", []), "api": p.get("api", "chat")} for p in PRESETS]}
+    return {"models": out, "default": default, "translate": translation_id(cfg), "selection": selection_id(cfg), "presets": [{"id": p["id"], "name": p["name"], "models": p.get("models", []), "api": p.get("api", "chat")} for p in PRESETS]}
 
 
 def sanitize(items: list[dict]) -> list[dict]:
