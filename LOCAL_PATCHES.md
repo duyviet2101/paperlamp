@@ -36,6 +36,13 @@ A tag `local-backup-<time>` marks the state before each update, and `git rebase 
    (it skips `easyread/research/`, `web/src/` and `i18n-ok` / `i18n-dom` lines); `scripts/local-update.sh`; `scripts/local_port_easyread.py <commit>` applies an EasyRead commit with path mapping
    and a three-way merge; `scripts/local_port_strings.py` copies English strings for ported code from EasyRead.
 
+7. **Source update notice** (`electron/local-sync-check.cjs`, test `tests/test_local_sync_check.cjs`). On each launch
+   the app asks GitHub's compare API whether `YuriyLin/PaperRead` main has commits after the build's merge-base and
+   whether `Edwardxlai/easyread` main has commits after the `synced-through` marker, and shows an info dialog listing
+   them (OK button only; nothing is downloaded). `local-update.sh` writes those two marks to `electron/local-sync.json`
+   (excluded from git) before building. The notice repeats until a rebuild moves the marks, so EasyRead commits that
+   do not apply must still be recorded in the ledger and the marker moved past them. Offline or API errors show nothing.
+
 ## Receiving updates from both repositories
 
 - **PaperRead (origin)**: `scripts/local-update.sh` rebases the local commits automatically.

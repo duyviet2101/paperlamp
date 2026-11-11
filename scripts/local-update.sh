@@ -85,6 +85,16 @@ if ! "$PY" scripts/local_i18n_scan.py; then
   exit 1
 fi
 
+write_sync_marks() {  # commits this build is based on, read by electron/local-sync-check.cjs at launch
+  local pr er
+  pr=$(git merge-base HEAD "$UPSTREAM")
+  er=$(sed -n 's/.*synced-through: \([0-9a-f]*\).*/\1/p' docs/easyread-sync.md 2>/dev/null | head -1)
+  er=$(git rev-parse -q --verify "$er^{commit}" 2>/dev/null || echo "$er")
+  printf '{"paperread": {"repo": "YuriyLin/PaperRead", "base": "%s"}, "easyread": {"repo": "Edwardxlai/easyread", "base": "%s"}}\n' \
+    "$pr" "$er" > electron/local-sync.json
+}
+write_sync_marks
+
 say "Building backend and app"
 "$PY" scripts/build_backend.py > build-backend.log 2>&1 || { tail -20 build-backend.log; exit 1; }
 npx electron-builder --mac dir --publish never > build-app.log 2>&1 || { tail -20 build-app.log; exit 1; }
