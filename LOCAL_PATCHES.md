@@ -43,6 +43,10 @@ A tag `local-backup-<time>` marks the state before each update, and `git rebase 
    (excluded from git) before building. The notice repeats until a rebuild moves the marks, so EasyRead commits that
    do not apply must still be recorded in the ledger and the marker moved past them. Offline or API errors show nothing.
 
+8. **Times New Roman typeface** (`panels.js`, `settings-tabs.js`, `reader.css`): a third choice next to Serif /
+   Sans-serif in the Aa panel and Settings > Reading. `body.font-times` points `--serif-en` and `--serif-zh` at
+   Times New Roman, so the original, the translation and references all use it (CJK falls back to the usual serif).
+
 ## Receiving updates from both repositories
 
 - **PaperRead (origin)**: `scripts/local-update.sh` rebases the local commits automatically.

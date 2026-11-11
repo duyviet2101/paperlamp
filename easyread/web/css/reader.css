@@ -90,6 +90,9 @@ body { font-size: 15px; }
 :root[data-theme="dark"] #paper { font-weight: 330; }
 :root[data-theme="dark"] #paper :is(h1, h2, h3, strong, th, .label) { font-weight: 600; }
 body.font-sans #paper { font-family: var(--sans-zh); letter-spacing: .01em; }
+/* Times New Roman for both the original and the translation (local patch; CJK falls back to the usual serif) */
+body.font-times { --serif-en: "Times New Roman", Times, "Noto Serif SC", serif; --serif-zh: "Times New Roman", Times, "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+body.font-times #paper { letter-spacing: 0; }
 
 /* 题头 */
 .paper-head { margin: 0 0 3.2em; }
