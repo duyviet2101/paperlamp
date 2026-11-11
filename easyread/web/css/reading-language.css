@@ -47,6 +47,11 @@ html[lang="en"] #settings.menu { width: 330px; }
 html[lang="en"] #settings.menu .row:not(.hintrow) { grid-template-columns: 6.6em minmax(0, 1fr); }
 #settings.menu .row > span { width: auto; white-space: nowrap; }
 #settings.menu .row > .seg { justify-self: end; }
+/* Typeface has five choices (local patch): label on its own line, buttons wrap across the full width */
+#settings.menu .row.font-row { display: block; }
+#settings.menu .font-row > span { display: block; margin-bottom: 6px; }
+#settings.menu .font-row > .seg { display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; }
+#settings.menu .font-row > .seg button { flex: 1 1 auto; }
 #settings.menu .slider { grid-template-columns: 5.2em minmax(0, 1fr) 4.2em !important; }
 html[lang="en"] #settings.menu .slider { grid-template-columns: 6.6em minmax(0, 1fr) 4.2em !important; }
 #settings.menu .slider input { width: 100%; min-width: 0; margin: 0; }
