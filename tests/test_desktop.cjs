@@ -68,6 +68,7 @@ async function desktop(platform = "darwin", lock = true, ready = true, argv = []
     } }
     : name === "./startup-feedback.cjs" ? { ...require("../electron/startup-feedback.cjs"), mark(_app, stage) { stages.push(stage); }, loginShellPath: async () => "/usr/bin:/bin" }
     : name === "./desktop-updates.cjs" ? { registerUpdates() {} }
+    : name === "./local-sync-check.cjs" ? { run: async () => {} }  // local patch: no GitHub calls in tests
     : name === "./desktop-tabs.cjs" ? require("../electron/desktop-tabs.cjs")
     : name === "./deep-link.cjs" ? require("../electron/deep-link.cjs")
     : name === "electron-updater" ? { autoUpdater: {} }
