@@ -474,7 +474,7 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .citation-import-status { margin: 12px 0 0; }
 .citation-return { white-space: nowrap; color: var(--accent); font-size: 12px; }
 .citation-return[hidden] { display: none; }
-.ref-tools { display: flex; flex-wrap: wrap; gap: .3em 1em; margin-top: .3em; font: 12px/1.5 var(--ui); }
+.ref-tools { display: flex; flex-wrap: wrap; gap: .3em 1em; margin-top: .3em; font: 12px/1.5 var(--ui); text-indent: 0; }
 .ref-tools a, .ref-tools summary { color: var(--accent); cursor: pointer; text-decoration: none; }
 .ref-tools a:hover { text-decoration: underline; }
 .ref-tools details a { display: block; margin: .3em 0; color: var(--ink-2); }

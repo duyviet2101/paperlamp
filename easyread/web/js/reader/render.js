@@ -77,7 +77,11 @@
     const blockAttr = b.id ? ' data-zoom-block="' + PR.esc(b.id) + '"' : "";
     return '<button type="button" class="fig-zoom-btn" data-zoom-page="' + b.page + '"' + blockAttr + ' title="' + PR.esc(label) + '" aria-label="' + PR.esc(label) + '">' + icon + "</button>";
   }
-  function linkify(t) { return PR.esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+  // Local patch: AI-converted bibliographies carry Markdown (*journal*, **volume**, [url](url)); render it, then link bare URLs outside tags.
+  function refHtml(t) {
+    return PR.md(t, { cite: false, xref: false }).split(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)/)
+      .map((part, i) => i % 2 ? part : part.replace(/(https?:\/\/[^\s<]+[^\s<.,;)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')).join("");
+  }
 
   const R = {
     heading(b) {
@@ -109,7 +113,7 @@
     references(b) {
       const refs = (S.paper.references || []).map((r) => {
         const label = PR.refLabel(String(r.id));
-        return '<li id="ref-' + PR.esc(r.id) + '"' + (label ? "" : ' class="plain"') + ">" + (label ? '<span class="n">' + PR.esc(label) + "</span>" : "") + "<span>" + linkify(r.text) + "</span></li>";
+        return '<li id="ref-' + PR.esc(r.id) + '"' + (label ? "" : ' class="plain"') + ">" + (label ? '<span class="n">' + PR.esc(label) + "</span>" : "") + "<span>" + refHtml(r.text) + "</span></li>";
       }).join("");
       if (!b.zh && b.en) return '<h2 class="zh en-main" lang="en" data-key="' + b.id + '"><span>' + PR.esc(b.en) + '</span></h2><div class="refs"><ol>' + refs + "</ol></div>";
       return '<h2 class="zh" data-key="' + b.id + '"><span>' + PR.esc(b.zh || PR.t("参考文献")) + '</span><span class="en-title" lang="en">' + PR.esc(b.en || "References") + "</span></h2>" +

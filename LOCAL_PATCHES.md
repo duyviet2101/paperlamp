@@ -52,6 +52,10 @@ A tag `local-backup-<time>` marks the state before each update, and `git rebase 
    `settings-chat.js`). A model card can be marked "Selection translation" (`chat.selection`; empty or a deleted card
    means the Ask AI default), so a cheaper model can explain selections. The prompt also carries the paper title and
    the glossary entries whose English term occurs in the selection or its paragraph. Test: `tests/test_selection_translate.py`.
+10. **Author-year bibliographies** (`render.js` `refHtml`, `reader.css`, `reader-panels.css`). Entries without a
+   numeric label get class `plain`; the `.refs li.plain` hanging-indent rule from EasyRead `053f727` was missing, so
+   the text sat in the 2.6em label column (one word per line). Entries now render their Markdown (italics, bold,
+   `[url](url)`) and bare URLs, and the citation tools under an entry reset the hanging indent.
 
 ## Receiving updates from both repositories
 

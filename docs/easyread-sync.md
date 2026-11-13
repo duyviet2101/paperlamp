@@ -27,7 +27,7 @@ after this marker; review them, port what is useful, then move the marker.
 #144 bold/italic + internal links (`emphasis.py`, `xrefs.py`), #92 math delimiter checks, #97 PDF text selection,
 #98 chat image paste, #102 blank pages / footnotes, #105 PDF reading position, #70 reading position, #74 linked
 local PDFs, #94 LaTeX titles, #142 fullscreen paper notes, #113 rich-text notes + markmap, #150 API completion
-diagnostics, `bdefbcd` JSON read retry, `053f727` author-year cite labels, `5673123` internal references,
+diagnostics, `bdefbcd` JSON read retry, `053f727` author-year cite labels (its `.refs li.plain` CSS was added locally, LOCAL_PATCHES 10), `5673123` internal references,
 tabs, figure zoom, chat file attachments, AI answer Markdown export, Zotero / folder import.
 
 ## Not applicable by design
