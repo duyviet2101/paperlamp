@@ -26,6 +26,7 @@ after this marker; review them, port what is useful, then move the marker.
 | `2891f6b` | Follow system theme changes in desktop tab iframes | `fix(desktop): follow system theme in tab iframes` |
 | `dead9f6`, `1b6e01e` | Queue at least 64 HTTP connections and preserve larger Python defaults | `fix(server): increase HTTP listen backlog` |
 | `172e7bf`, `f8de234`, `c73e761`, `dc49cea`, `4375db0`, `14a7167`, `ad9d175`, `334f8e0` | Cross-page checks and boundary sentence repair. Uses the final save-first flow with review notes for ambiguous structure. Keeps PaperRead's existing figure, reference, listing, and output-limit handling. Skips checks at edges touching MinerU-generated structure. | `fix(translate): cross-page sentence repair` |
+| `8cc5167`, `e0c47bf` | Confirm cited-paper imports, try the bibliography URL then a verified title match, and optionally translate with MinerU Cloud consent. Simplifies citation and library actions. | `feat(reader): one-click cited-paper import` |
 
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 

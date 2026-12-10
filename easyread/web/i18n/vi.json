@@ -1,4 +1,11 @@
 {
+  "仅入库": "Chỉ nhập",
+  "入库并翻译": "Nhập và dịch",
+  "论文已入库，翻译任务已加入队列。": "Đã nhập bài báo. Bản dịch đang chờ xử lý hoặc đang được dịch.",
+  "论文已在库中，全文已有译文。": "Bài báo đã có trong Thư viện và đã được dịch toàn văn.",
+  "论文已入库。可在文献详情查看任务并开始翻译。": "Đã nhập bài báo. Mở chi tiết để xem tác vụ và bắt đầu dịch.",
+  "展开论文可查看它引用的文献，以及库中引用它的论文。": "Mở rộng một bài báo để xem tài liệu tham khảo và các bài trong Thư viện trích dẫn bài đó.",
+  "未找到可确认的论文，请提供链接或 PDF。": "Không xác định được bài báo. Hãy nhập liên kết hoặc chọn tệp PDF.",
   "模型遗漏了第 {page} 页标题前的跨页续文": "Mô hình bỏ sót phần nối từ trang trước, ngay trước tiêu đề ở trang {page}",
   "第 {page} 页页首的原文有遗漏或重复": "Phần đầu trang {page} bị thiếu hoặc lặp nguyên văn",
   "单句补译未返回译文": "Mô hình không trả về bản dịch cho câu cần bổ sung",

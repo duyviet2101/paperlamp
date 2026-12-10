@@ -33,6 +33,20 @@ def _arxiv(text):
     return {re.sub(r"v\d+$", "", m.group(1).lower()) for m in _ARXIV.finditer(str(text or ""))}
 
 
+def _paper_url(text):
+    text = re.sub(r"\[https?://[^\s\]]+\]\(", "(", text, flags=re.I)
+    urls = set()
+    for url in re.findall(r"https?://[^\s<>\"'，。；]+", text, re.I):  # i18n-ok: punctuation delimiters
+        url = url.rstrip(".,;:!?")
+        for left, right in (("(", ")"), ("[", "]")):
+            while url.endswith(right) and url.count(right) > url.count(left):
+                url = url[:-1].rstrip(".,;:!?")
+        urls.add(url)
+    pdfs = {url for url in urls if re.search(r"\.pdf(?:[?#]|$)", url, re.I)}
+    choices = pdfs or urls
+    return next(iter(choices)) if len(choices) == 1 else None
+
+
 def _words(text):
     text = unicodedata.normalize("NFKC", str(text or "")).casefold()
     return " ".join(re.findall(r"[^\W_]+", text, re.UNICODE))
@@ -121,6 +135,8 @@ def graph_for(lib, pid):
                 row["source_url"] = "https://doi.org/" + quote(next(iter(dois)), safe="/")
             elif len(arxivs) == 1:
                 row["source_url"] = "https://arxiv.org/abs/" + quote(next(iter(arxivs)), safe="")
+            elif (url := _paper_url(row["text"])):
+                row["source_url"] = url
             if target:
                 row["title"] = papers[target]["title"]
                 inward[target].append({"id": source, "title": paper["title"], "ref_id": row["id"]})

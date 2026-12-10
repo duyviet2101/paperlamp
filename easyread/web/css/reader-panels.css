@@ -476,15 +476,15 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .cite-unmatched { color: var(--ink-2); }
 .cite-unmatched > div { font: 12px var(--ui); margin-top: 3px; }
 .cite-unmatched .linkish { font-size: inherit; }
-.citation-import-ref { max-height: 9em; overflow: auto; line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
 .citation-import .field { display: grid; gap: 6px; }
-.citation-import-status { margin: 12px 0 0; }
+.citation-import .actions { flex-wrap: wrap; }
 .citation-return { white-space: nowrap; color: var(--accent); font-size: 12px; }
 .citation-return[hidden] { display: none; }
 .ref-tools { display: flex; flex-wrap: wrap; gap: .3em 1em; margin-top: .3em; font: 12px/1.5 var(--ui); text-indent: 0; }
-.ref-tools a, .ref-tools summary { color: var(--accent); cursor: pointer; text-decoration: none; }
-.ref-tools a:hover { text-decoration: underline; }
-.ref-tools details a { display: block; margin: .3em 0; color: var(--ink-2); }
+.ref-tools a { color: var(--accent); text-decoration: none; }
+.ref-tools a:hover, .ref-back:hover { text-decoration: underline; }
+.ref-back { font: inherit; color: var(--ink-3); background: none; border: 0; padding: 0; cursor: pointer; }
+.ref-back:hover, .ref-back:focus-visible { color: var(--accent); }
 /* 懸停預覽與圖內文字 */
 
 .media-hover { display: flex; flex-direction: column; gap: 8px; }
