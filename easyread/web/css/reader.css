@@ -389,6 +389,12 @@ body.dual-margin.no-margin #margin-left, body.dual-margin.no-margin #margin { di
   body.side-open .note-pin, body.no-margin .note-pin { display: inline-block; }
   body.side-open .blk.notes-open > .inline-notes, body.no-margin .blk.notes-open > .inline-notes { display: block; }
 }
+/* Local patch: below this width the toolbar labels (longer in Vietnamese) push Aa and the save state off screen;
+   show icon-only buttons (titles still name them). */
+@media (min-width: 761px) and (max-width: 1279px) {
+  #bar .btn > span, #bar .save-state > span { display: none; }
+  #bar .btn { padding: 0 9px; }
+}
 @media (max-width: 760px) {
   :root { --gutter: 18px; }
   #stage, body.dual-margin #stage, body.dual-margin.side-open #stage { padding-top: calc(var(--bar-h) + 28px); width: 100%; grid-template-columns: var(--gutter) minmax(0, 1fr) var(--gutter); font-size: calc(var(--fs) - 1px); }

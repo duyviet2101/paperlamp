@@ -70,7 +70,9 @@
 .detail .cover .btn { justify-content: flex-start; }
 .detail .cover .act-row { display: flex; gap: 6px; }
 .detail .cover .act-row .btn { flex: none; }
-.detail .cover .act-row .btn:first-child { flex: 1; }
+.detail .cover .act-row .btn:first-child { flex: 1; min-width: 0; }
+/* Longer labels (Vietnamese) must not push the icon buttons out of the panel. */
+.detail .cover .act-row .btn:first-child span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .detail .cover .btn.icon { justify-content: center; width: 32px; }
 .detail .cover .btn.icon svg.i { stroke-width: 2.4; }
 .detail .title-main { font: 600 19px/1.45 var(--serif-zh); margin: 18px 0 4px; outline: 0; border-radius: 4px; }

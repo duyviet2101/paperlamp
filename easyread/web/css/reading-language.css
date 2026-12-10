@@ -54,6 +54,10 @@ html:is([lang="en"], [lang="vi"]) #settings.menu .row:not(.hintrow) { grid-templ
 #settings.menu .font-row > .seg button { flex: 1 1 auto; }
 #settings.menu .slider { grid-template-columns: 5.2em minmax(0, 1fr) 4.2em !important; }
 html:is([lang="en"], [lang="vi"]) #settings.menu .slider { grid-template-columns: 6.6em minmax(0, 1fr) 4.2em !important; }
+/* Vietnamese labels ("Chiều rộng dòng") are longer than English ones. */
+html[lang="vi"] #settings.menu { width: 350px; }
+html[lang="vi"] #settings.menu .row:not(.hintrow) { grid-template-columns: 8.4em minmax(0, 1fr); }
+html[lang="vi"] #settings.menu .slider { grid-template-columns: 8.4em minmax(0, 1fr) 4.2em !important; }
 #settings.menu .slider input { width: 100%; min-width: 0; margin: 0; }
 #settings.menu .slider b { min-width: 0; white-space: nowrap; }
 #settings .view-row-narrow { display: none !important; }
