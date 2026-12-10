@@ -15,11 +15,12 @@ TARGETS = {
     "de": ("Deutsch", "德语（Deutsch）", "German"),  # i18n-ok
     "vi": ("Tiếng Việt", "越南语（Tiếng Việt）", "Vietnamese"),  # i18n-ok
 }
-DEFAULT = "zh-TW"
+DEFAULT = "zh-TW"  # legacy: papers translated before 1.3 recorded no language and are Chinese
+NEW_DEFAULT = "vi"  # PaperLamp: translation language for new installs
 
 
-def valid(code: str | None) -> str:
-    return code if code in TARGETS else DEFAULT
+def valid(code: str | None, default: str = DEFAULT) -> str:
+    return code if code in TARGETS else default
 
 
 def of_paper(meta: dict | None, cfg: dict | None = None) -> str:

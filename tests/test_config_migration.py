@@ -11,9 +11,10 @@ from easyread import config
 class TranslationTargetDefaultTest(unittest.TestCase):
     def test_environment_fills_only_missing_target(self):
         cases = (
-            (None, {}, "zh-TW"),
-            ("", {}, "zh-TW"),
-            ("invalid", {}, "zh-TW"),
+            (None, {}, "vi"),  # PaperLamp: new installs translate to Vietnamese
+            ("", {}, "vi"),
+            ("invalid", {}, "vi"),
+            ("zh-TW", {}, "zh-TW"),
             ("vi", {}, "vi"),
             ("zh", {}, "zh"),
             ("vi", {"target": "ja"}, "ja"),
