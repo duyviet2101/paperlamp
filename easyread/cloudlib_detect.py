@@ -23,7 +23,7 @@ def detect() -> list[dict]:
         seen.add(str(p).casefold())
         # New installations use PaperRead; an existing EasyRead folder is
         # still accepted when the user explicitly points to it.
-        target = next((p / name for name in ("PaperRead", "EasyRead") if (p / name).is_dir()), p / "PaperRead")
+        target = next((p / name for name in ("PaperLamp", "PaperRead", "EasyRead") if (p / name).is_dir()), p / "PaperLamp")
         found.append({"id": kind, "label": label, "root_path": str(p), "path": str(target)})
 
     # OneDrive 给出的环境变量可以覆盖用户自选的位置；未设置时不猜用户目录。
@@ -78,4 +78,5 @@ def target_path(value: str | Path) -> Path:
         if any(not child.name.startswith(".") and (child / "item.json").is_file()
                for child in path.iterdir()):
             return path
-    return path / "PaperRead"
+    existing = next((path / name for name in ("PaperRead",) if (path / name).is_dir()), None)
+    return existing or path / "PaperLamp"

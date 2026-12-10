@@ -1,9 +1,9 @@
 {
   "name": "paperread-desktop",
   "version": "1.5.2",
-  "description": "PaperRead personal research workspace",
+  "description": "PaperLamp: bilingual English-Vietnamese paper reader (based on PaperRead and EasyRead)",
   "author": {
-    "name": "YuriyLin"
+    "name": "PaperLamp contributors"
   },
   "main": "electron/main.cjs",
   "private": true,
@@ -37,11 +37,11 @@
     "sass": "^1.106.1"
   },
   "build": {
-    "appId": "com.edwardxlai.easyread",
-    "productName": "PaperRead",
+    "appId": "io.github.duyviet2101.paperlamp",
+    "productName": "PaperLamp",
     "protocols": [
       {
-        "name": "PaperRead",
+        "name": "PaperLamp",
         "schemes": [
           "easyread",
           "paperread"
@@ -83,7 +83,7 @@
       "createDesktopShortcut": true,
       "installerIcon": "electron/assets/paperread.ico",
       "uninstallerIcon": "electron/assets/paperread.ico",
-      "artifactName": "PaperRead-Setup-${version}.exe",
+      "artifactName": "PaperLamp-Setup-${version}.exe",
       "installerLanguages": [
         "zh_TW",
         "en_US"
@@ -119,8 +119,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "YuriyLin",
-        "repo": "PaperRead"
+        "owner": "duyviet2101",
+        "repo": "paperlamp"
       }
     ]
   },
@@ -129,6 +129,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/YuriyLin/PaperRead.git"
+    "url": "https://github.com/duyviet2101/paperlamp.git"
   }
 }

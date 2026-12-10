@@ -14,7 +14,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BRANCH="main"
 UPSTREAM="upstream/main"   # YuriyLin/PaperRead; origin is duyviet2101/paperlamp
-APP="/Applications/PaperRead.app"
+APP="/Applications/PaperLamp.app"
+OLD_APP="/Applications/PaperRead.app"   # local builds before the PaperLamp rename
 cd "$ROOT"
 PY="$ROOT/.venv/bin/python"
 
@@ -103,10 +104,14 @@ say "Building backend and app"
 npx electron-builder --mac dir --publish never > build-app.log 2>&1 || { tail -20 build-app.log; exit 1; }
 
 say "Installing to $APP"
+osascript -e 'quit app "PaperLamp"' 2>/dev/null || true
 osascript -e 'quit app "PaperRead"' 2>/dev/null || true
-for _ in $(seq 1 20); do pgrep -f "$APP/Contents/MacOS/PaperRead" >/dev/null || break; sleep 1; done
-if [ -d "$APP" ]; then mv "$APP" "$HOME/.Trash/PaperRead-$(date +%Y%m%d-%H%M%S).app"; fi
-cp -R "$ROOT/dist/electron/mac-arm64/PaperRead.app" "$APP"
+for _ in $(seq 1 20); do pgrep -f "$APP/Contents/MacOS/PaperLamp|$OLD_APP/Contents/MacOS/PaperRead" >/dev/null || break; sleep 1; done
+stamp=$(date +%Y%m%d-%H%M%S)
+if [ -d "$APP" ]; then mv "$APP" "$HOME/.Trash/PaperLamp-$stamp.app"; fi
+# The old local build is replaced by PaperLamp; data in ~/PaperRead stays where it is.
+if [ -d "$OLD_APP" ]; then mv "$OLD_APP" "$HOME/.Trash/PaperRead-$stamp.app"; fi
+cp -R "$ROOT/dist/electron/mac-arm64/PaperLamp.app" "$APP"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 open -a "$APP"
 say "Done: $(git log --oneline -1)"

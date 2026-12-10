@@ -72,3 +72,23 @@ class UpdatesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaperLampRepoTest(UpdatesTest):
+    """PaperLamp rename: a cached answer from another repository (PaperRead) is not reused."""
+
+    def test_cache_from_another_repository_is_ignored(self):
+        import json, time
+        (self.home / "update.json").write_text(json.dumps({"latest": "9.9.9", "checked": time.time()}))  # no repo: PaperRead era
+        with self.fake(fail=True):
+            u = updates.check()
+        self.assertFalse(u["newer"])
+        self.assertEqual(self.calls, 1)  # asked again instead of trusting the old cache
+        self.assertEqual(json.loads((self.home / "update.json").read_text())["repo"], "example/research-os")
+
+    def test_default_repository_is_paperlamp(self):
+        import importlib, os
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("EASYREAD_UPDATE_REPOSITORY", None)
+            fresh = importlib.reload(updates)
+            self.assertEqual(fresh.REPO, "duyviet2101/paperlamp")

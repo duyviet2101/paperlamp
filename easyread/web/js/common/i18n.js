@@ -7,12 +7,16 @@ window.PR = window.PR || {};
   let dict = {}, zhTw = {};
   try { dict = JSON.parse((document.getElementById("pr-i18n") || {}).textContent || "{}"); } catch (e) { dict = {}; }
   try { zhTw = JSON.parse((document.getElementById("pr-zh-tw") || {}).textContent || "{}"); } catch (e) { zhTw = {}; }
+  // PaperLamp: show the product name without editing upstream strings or dictionaries.
+  const brand = (s) => typeof s === "string" ? s.replace(/PaperRead/g, "PaperLamp") : s;
+  for (const d of [dict, zhTw]) for (const k in d) d[k] = brand(d[k]);
+  if (document.title) document.title = brand(document.title);
   PR.lang = document.documentElement.lang === "en" ? "en" : document.documentElement.lang.toLowerCase() === "zh-cn" ? "zh" : "zh-TW";
   PR.langChoice = document.documentElement.dataset.langChoice || "zh-TW";
   PR.target = document.documentElement.dataset.target || "zh-TW";  // 译文语言（论文翻成什么），名字表在 util.js
 
   const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
-  PR.t = (zh, vars) => fill(PR.lang === "en" ? dict[zh] || zh : PR.lang === "zh-TW" ? zhTw[zh] || zh : zh, vars);
+  PR.t = (zh, vars) => fill(PR.lang === "en" ? dict[zh] || brand(zh) : PR.lang === "zh-TW" ? zhTw[zh] || brand(zh) : brand(zh), vars);
 
   /* 写死在 HTML 里的中文：按原文整句对照替换，HTML 不用改 */
   const CJK = /[一-鿿]/;

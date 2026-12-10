@@ -14,8 +14,10 @@ const localSync = require("./local-sync-check.cjs");
 
 // 新版使用 PaperRead 資料夾；第一次升級時把舊版 EasyRead 的桌面偏好
 // 搬到新位置，避免改名後像是全新安裝。搬移失敗時保留舊資料，不覆蓋任何內容。
+// PaperLamp: keep using an existing PaperRead folder (nothing is moved); new installs use PaperLamp.
 const appData = app.getPath("appData");
-const paperReadUserData = path.join(appData, "PaperRead");
+const brandDir = (base) => fs.existsSync(path.join(base, "PaperRead")) ? path.join(base, "PaperRead") : path.join(base, "PaperLamp");
+const paperReadUserData = brandDir(appData);
 const legacyUserData = path.join(appData, "EasyRead");
 if (!fs.existsSync(paperReadUserData) && fs.existsSync(legacyUserData)) {
   try { fs.renameSync(legacyUserData, paperReadUserData); } catch (_) { /* legacy data remains recoverable */ }
@@ -30,7 +32,7 @@ const isZh = () => {
   if (zhCache !== undefined) return zhCache;
   let choice = "zh-TW";
   try {
-    const home = process.env.EASYREAD_HOME || path.join(os.homedir(), "PaperRead");
+    const home = process.env.EASYREAD_HOME || brandDir(os.homedir());
     choice = (JSON.parse(fs.readFileSync(path.join(home, "prefs.json"), "utf8")).ui || {}).lang || "zh-TW";
   } catch (_) { /* first run or unreadable prefs: keep the default */ }
   if (choice === "auto") choice = app.getLocale() || "";
@@ -59,7 +61,7 @@ function backendCommand() {
   if (app.isPackaged) {
     const executable = packagedBackend();
     if (!fs.existsSync(executable)) {
-      throw new Error(isZh() ? `找不到打包後的 PaperRead 後端：${executable}` : `Bundled PaperRead backend not found: ${executable}`);
+      throw new Error(isZh() ? `找不到打包後的 PaperLamp 後端：${executable}` : `Bundled PaperLamp backend not found: ${executable}`);
     }
     return { command: executable, args: ["serve", "--port", "0"], cwd: os.homedir() };
   }
@@ -103,7 +105,7 @@ function startBackend() {
       fn(value);
     };
     const timer = setTimeout(() => {
-      finish(reject, new Error((isZh() ? "PaperRead 後端啟動超時。" : "PaperRead backend timed out while starting. ") + output.slice(-500)));
+      finish(reject, new Error((isZh() ? "PaperLamp 後端啟動超時。" : "PaperLamp backend timed out while starting. ") + output.slice(-500)));
       stopBackend();
     }, 30000);
 
@@ -124,7 +126,7 @@ function startBackend() {
     });
     backend.once("error", (error) => finish(reject, error));
     backend.once("exit", (code, signal) => {
-      if (!settled) finish(reject, new Error((isZh() ? `PaperRead 後端退出（code=${code}, signal=${signal}）。` : `PaperRead backend exited (code=${code}, signal=${signal}). `) + output.slice(-500)));
+      if (!settled) finish(reject, new Error((isZh() ? `PaperLamp 後端退出（code=${code}, signal=${signal}）。` : `PaperLamp backend exited (code=${code}, signal=${signal}). `) + output.slice(-500)));
       backend = undefined;
       backendReady = undefined;
       backendUrl = undefined;
@@ -221,7 +223,7 @@ ipcMain.handle("easyread:pick-folder", async event => {
 });
 ipcMain.handle("easyread:save-file", async (event, options = {}) => {
   trustedWindow(event);
-  const filename = typeof options.filename === "string" && options.filename.trim() ? options.filename.trim() : "PaperRead-export.md";
+  const filename = typeof options.filename === "string" && options.filename.trim() ? options.filename.trim() : "PaperLamp-export.md";
   const encoded = typeof options.contentBase64 === "string" ? options.contentBase64 : "";
   if (!encoded || encoded.length > 160 * 1024 * 1024) throw new Error(isZh() ? "匯出內容無效或過大" : "Export content is invalid or too large");
   const result = await dialog.showSaveDialog(mainWindow, {
@@ -355,7 +357,7 @@ function openLink(target) {
   mainWindow.focus();
   desktopTabs.openPaper(mainWindow, target).then(opened => {
     if (!opened && mainWindow) return mainWindow.loadURL(desktopTabs.shellUrl(backendUrl, target));
-  }).catch(error => dialog.showErrorBox("PaperRead", error.message));
+  }).catch(error => dialog.showErrorBox("PaperLamp", error.message));
 }
 
 async function createWindow() {
@@ -421,7 +423,7 @@ async function createWindow() {
   } catch (error) {
     if (mainWindow !== openingWindow || quitting) return;
     startup.mark(app, "startup-failed");
-    dialog.showErrorBox(isZh() ? "PaperRead 啟動失敗" : "PaperRead failed to start", error.message);
+    dialog.showErrorBox(isZh() ? "PaperLamp 啟動失敗" : "PaperLamp failed to start", error.message);
     app.quit();
   } finally {
     windowOpening = false;
@@ -449,7 +451,7 @@ if (!app.requestSingleInstanceLock()) {
     deepLink.register(app, process);
     registerUpdates({
       app, ipcMain, updater: require("electron-updater").autoUpdater, trustedWindow,
-      repository: process.env.EASYREAD_UPDATE_REPOSITORY || "YuriyLin/PaperRead",
+      repository: process.env.EASYREAD_UPDATE_REPOSITORY || "duyviet2101/paperlamp",
       getWindow: () => mainWindow,
       prepareInstall: stopBackendGracefully,
       recover: async () => {

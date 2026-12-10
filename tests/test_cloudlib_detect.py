@@ -33,9 +33,11 @@ class CloudLibraryDetectionTest(unittest.TestCase):
         for contents in (None, "other files"):
             if contents:
                 (selected / "notes.txt").write_text(contents)
-            self.assertEqual(cloudlib_detect.target_path(selected), selected / "PaperRead")
-            self.assertEqual(cloudlib.inspect(selected)["path"], str(selected / "PaperRead"))
-        self.assertFalse((selected / "PaperRead").exists())
+            self.assertEqual(cloudlib_detect.target_path(selected), selected / "PaperLamp")  # PaperLamp rename
+            self.assertEqual(cloudlib.inspect(selected)["path"], str(selected / "PaperLamp"))
+        self.assertFalse((selected / "PaperLamp").exists())
+        (selected / "PaperRead").mkdir()  # a PaperRead folder from before the rename stays in use
+        self.assertEqual(cloudlib_detect.target_path(selected), selected / "PaperRead")
 
     def test_existing_library_and_explicit_easyread_folder_stay_as_selected(self):
         selected = self.root / "existing-library"

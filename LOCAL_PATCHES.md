@@ -58,6 +58,16 @@ A tag `local-backup-<time>` marks the state before each update, and `git merge -
    numeric label get class `plain`; the `.refs li.plain` hanging-indent rule from EasyRead `053f727` was missing, so
    the text sat in the 2.6em label column (one word per line). Entries now render their Markdown (italics, bold,
    `[url](url)`) and bare URLs, and the citation tools under an entry reset the hanging indent.
+11. **PaperLamp name** (`package.json` build identity `io.github.duyviet2101.paperlamp`, `electron/main.cjs`,
+   `startup-feedback.cjs`, `config.py`, `cloudlib_detect.py`, `updates.py`, `i18n.js`, a few titles in `tabs.js`,
+   `main.js`, `help.js`, `update.js`). Data: an existing `~/PaperRead` (and Electron `userData` PaperRead) stays in
+   use, nothing is moved; new installs use `~/PaperLamp` (`config._USER_HOME` and `main.cjs brandDir()` must agree).
+   Sync-folder libraries keep an existing `PaperRead/` subfolder, otherwise use `PaperLamp/`. Updates are checked
+   against `duyviet2101/paperlamp` releases (the cached answer is tied to its repository). UI strings and the
+   dictionaries are not edited: `i18n.js` replaces "PaperRead" with "PaperLamp" in translated text and page titles.
+   The backend's "PaperRead 已啟動" launch line, the `paperread`/`easyread` link schemes and the icon are unchanged.
+   `local-update.sh` installs `/Applications/PaperLamp.app` and moves an old `/Applications/PaperRead.app` to Trash.
+   Tests: `tests/test_updates.py` (PaperLampRepoTest), the cloud-folder tests.
 
 ## Receiving updates from both repositories
 

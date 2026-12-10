@@ -16,7 +16,7 @@ from . import __version__, config, http
 from .log import log
 from .store import read_json, write_json_atomic
 
-REPO = os.environ.get("EASYREAD_UPDATE_REPOSITORY", "YuriyLin/PaperRead").strip()
+REPO = os.environ.get("EASYREAD_UPDATE_REPOSITORY", "duyviet2101/paperlamp").strip()
 API = f"https://api.github.com/repos/{REPO}/releases/latest" if REPO else ""
 EVERY = 24 * 3600   # 成功问到后多久再问
 RETRY = 3 * 3600    # 没问到（没网）多久后再试
@@ -37,7 +37,7 @@ def newer(latest: str, current: str = __version__) -> bool:
 
 
 def _fetch() -> dict:
-    req = urllib.request.Request(API, headers={"Accept": "application/vnd.github+json", "User-Agent": f"PaperRead/{__version__}"})
+    req = urllib.request.Request(API, headers={"Accept": "application/vnd.github+json", "User-Agent": f"PaperLamp/{__version__}"})
     with http.urlopen(req, timeout=8) as r:
         rel = json.loads(r.read())
     return {"latest": (rel.get("tag_name") or "").lstrip("v"), "url": rel.get("html_url") or f"https://github.com/{REPO}/releases/latest",
@@ -52,13 +52,15 @@ def check(force: bool = False) -> dict:
         return out
     with _lock:  # 两个页面同时打开只问一次
         cache = read_json(_path(), {}) or {}
+        if cache.get("repo", "YuriyLin/PaperRead") != REPO:  # cached from another repository (PaperRead before the rename)
+            cache = {}
         age = time.time() - cache.get("checked", 0)
         if force or age > (EVERY if cache.get("latest") else RETRY):
             try:
-                cache = {**_fetch(), "checked": time.time()}
+                cache = {**_fetch(), "checked": time.time(), "repo": REPO}
             except Exception as e:  # noqa: BLE001  没网、限流、GitHub 改了格式：都当没有新版本
                 log.info("检查新版本没成功：%s", e)
-                cache = {**cache, "checked": time.time()}
+                cache = {**cache, "checked": time.time(), "repo": REPO}
             try:
                 write_json_atomic(_path(), cache)
             except OSError:

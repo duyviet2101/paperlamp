@@ -18,7 +18,10 @@ PACKAGE = Path(__file__).resolve().parent
 WEB = PACKAGE / "web"
 _SOURCE = PACKAGE.parent
 _SOURCE_MODE = (_SOURCE / "pyproject.toml").exists()
-HOME = Path(os.environ.get("EASYREAD_HOME") or (_SOURCE if _SOURCE_MODE else Path.home() / "PaperRead"))
+# PaperLamp: an existing ~/PaperRead stays in use (nothing is moved); new installs use ~/PaperLamp.
+# electron/main.cjs brandDir() picks the same folder.
+_USER_HOME = Path.home() / "PaperRead" if (Path.home() / "PaperRead").is_dir() else Path.home() / "PaperLamp"
+HOME = Path(os.environ.get("EASYREAD_HOME") or (_SOURCE if _SOURCE_MODE else _USER_HOME))
 LEGACY_HOME = Path.home() / "EasyRead"
 PROJECT = HOME  # 旧名，cli 里还在用
 CONFIG_PATH = HOME / "config.json"

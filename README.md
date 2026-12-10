@@ -4,7 +4,7 @@
 
 PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://github.com/YuriyLin/PaperRead), vốn phát triển từ [EasyRead](https://github.com/Edwardxlai/easyread). Phần lớn tính năng là công sức của hai dự án gốc; PaperLamp bổ sung tiếng Việt và một số tiện ích khi đọc.
 
-> **Trạng thái:** giai đoạn đầu. Ứng dụng vẫn hiển thị tên PaperRead và chưa có bản cài sẵn; hiện chỉ build được từ mã nguồn trên macOS (Apple Silicon).
+> **Trạng thái:** giai đoạn đầu, chưa có bản cài sẵn; hiện chỉ build được từ mã nguồn trên macOS (Apple Silicon). Logo vẫn là logo PaperRead.
 
 ![Đọc song ngữ cạnh trang PDF gốc](docs/images/readingpage.jpg)
 
@@ -48,7 +48,7 @@ Hướng dẫn chung về mô hình AI, Docker và phát triển: [README tiến
 
 ## Dữ liệu và quyền riêng tư
 
-Thư viện, bản dịch, ghi chú và cấu hình (kể cả API key) nằm trong `~/PaperRead` trên máy bạn. Nội dung bài báo chỉ được gửi tới dịch vụ AI do bạn tự cấu hình.
+Thư viện, bản dịch, ghi chú và cấu hình (kể cả API key) nằm trong `~/PaperLamp` trên máy bạn. Nếu máy đã có thư mục `~/PaperRead` (từ PaperRead), PaperLamp dùng luôn thư mục đó và không di chuyển gì. Nội dung bài báo chỉ được gửi tới dịch vụ AI do bạn tự cấu hình.
 
 ## Đóng góp
 
