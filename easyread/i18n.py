@@ -1,7 +1,7 @@
-"""PaperRead interface locales: Traditional Chinese by default, with Simplified Chinese and English.
+"""PaperRead interface locales: Traditional Chinese by default, with Simplified Chinese, English and Vietnamese.
 
 代码里只写中文：前端 `PR.t("中文 {n}", {n})`，后端 `tr("中文 {n}", n=…)`。
-中文原文就是词条的键，英文在 web/i18n/en.json；缺了哪条英文，tests/test_i18n.py 会报出来。
+中文原文就是词条的键，英文和越南语在 web/i18n/en.json 和 vi.json。
 """
 from __future__ import annotations
 
@@ -16,19 +16,28 @@ from pathlib import Path
 
 # 不导入 config：config 间接导入了很多用 tr 的模块，这里保持没有包内依赖
 EN_PATH = Path(__file__).resolve().parent / "web" / "i18n" / "en.json"
-CHOICES = ("auto", "zh-TW", "zh", "en")
+VI_PATH = EN_PATH.parent / "vi.json"
+CHOICES = ("auto", "zh-TW", "zh", "en", "vi")
 
 
-@lru_cache(maxsize=1)
-def _dict_cached(mtime: float) -> dict:
-    return json.loads(EN_PATH.read_text(encoding="utf-8"))
+@lru_cache(maxsize=2)
+def _dict_cached(path: Path, mtime: float) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _dictionary(path: Path) -> dict:
+    try:
+        return _dict_cached(path, path.stat().st_mtime)
+    except (OSError, ValueError):
+        return {}
 
 
 def en_dict() -> dict:
-    try:
-        return _dict_cached(EN_PATH.stat().st_mtime)
-    except (OSError, ValueError):
-        return {}
+    return _dictionary(EN_PATH)
+
+
+def vi_dict() -> dict:
+    return _dictionary(VI_PATH)
 
 
 def _is_zh(tag: str | None) -> bool:
@@ -42,6 +51,8 @@ def _locale(tag: str | None) -> str:
         return "zh-TW"
     if _is_zh(tag):
         return "zh"
+    if tag.startswith("vi"):
+        return "vi"
     return "en" if tag else "zh-TW"
 
 
@@ -61,6 +72,8 @@ def system_lang() -> str:
             lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
             if lang_id & 0x3ff == 0x04:
                 return "zh-TW" if lang_id in (0x0404, 0x0C04, 0x1404) else "zh"
+            if lang_id & 0x3ff == 0x2A:
+                return "vi"
             return "en"
         except (AttributeError, OSError):
             pass
@@ -88,14 +101,21 @@ def lang() -> str:
     return system_lang() if value == "auto" else value
 
 
-def tr(text: str, /, **kw) -> str:
+def latin() -> bool:
+    return lang() in ("en", "vi")
+
+
+def tr(text: str, language: str | None = None, /, **kw) -> str:
     """Translate one interface string, keeping Chinese content and variables intact."""
-    if lang() == "zh-TW":
+    language = language or lang()
+    if language == "zh-TW":
         converter = _tw_converter()
         if converter:
             text = _tw_text(text)
-    if lang() == "en":
+    elif language == "en":
         text = en_dict().get(text) or text
+    elif language == "vi":
+        text = vi_dict().get(text) or en_dict().get(text) or text
     return text.format(**kw) if kw else text
 
 
@@ -187,12 +207,12 @@ def _translate_html(page: str, converter) -> str:
 
 
 def inject(page: str, language: str | None = None) -> str:
-    """返回页面时写上语言，英文时把词典也塞进去，前端同步就能用。"""
-    picked = choice() if language is None else language  # 设置里的“界面语言”要显示当前选的是哪项
-    language = language or lang()
+    """Set the page locale and embed its interface dictionary for synchronous frontend use."""
+    picked = language if language in CHOICES else choice()  # Settings needs the choice, including auto.
+    language = system_lang() if picked == "auto" else picked
     from . import config, langs  # 用到时再导入，见文件开头
     target = langs.valid(config.load().get("target"))  # 设置里的译文语言：按钮文字、没译过的论文用它
-    html_lang = {"zh-TW": "zh-TW", "zh": "zh-CN", "en": "en"}.get(language, "zh-TW")
+    html_lang = {"zh-TW": "zh-TW", "zh": "zh-CN", "en": "en", "vi": "vi"}.get(language, "zh-TW")
     page = page.replace('<html lang="zh-CN">', f'<html lang="{html_lang}" data-lang-choice="{picked}" data-target="{target}">', 1)
     converter = _tw_converter() if language == "zh-TW" else None
     if converter:
@@ -203,7 +223,8 @@ def inject(page: str, language: str | None = None) -> str:
         payload = {value: _tw_text(value) for value in values}
         tw_json = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
         page = page.replace("</title>", f'</title>\n<script id="pr-zh-tw" type="application/json">{tw_json}</script>', 1)
-    if language == "en":
-        payload = json.dumps(en_dict(), ensure_ascii=False).replace("<", "\\u003c")
+    if language in ("en", "vi"):
+        values = {**en_dict(), **vi_dict()} if language == "vi" else en_dict()
+        payload = json.dumps(values, ensure_ascii=False).replace("<", "\\u003c")
         page = page.replace("</title>", f'</title>\n<script id="pr-i18n" type="application/json">{payload}</script>', 1)
     return page
