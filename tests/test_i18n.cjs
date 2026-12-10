@@ -8,12 +8,12 @@ const web = join(__dirname, "../easyread/web");
 const en = require("../easyread/web/i18n/en.json");
 const vi = require("../easyread/web/i18n/vi.json");
 
-test("Vietnamese localizes the title and new DOM text, and the language button cycles", async () => {
-  for (const [lang, label, next, tooltip] of [
-    ["zh-TW", "EN", "en", "切换到英文界面"],
-    ["zh-CN", "EN", "en", "切换到英文界面"],
-    ["en", "VI", "vi", "Switch to Vietnamese interface"],
-    ["vi", "繁中", "zh-TW", "Chuyển sang giao diện tiếng Trung phồn thể"],
+test("Vietnamese localizes the title and new DOM text, and the language button shows the current language", async () => {
+  for (const [lang, label, title] of [
+    ["zh-TW", "繁中", "界面语言: 繁體中文"],
+    ["zh-CN", "简中", "界面语言: 简体中文"],
+    ["en", "EN", "Language: English"],
+    ["vi", "VI", "Ngôn ngữ giao diện: Tiếng Việt"],
   ]) {
     const btn = {};
     const requests = [];
@@ -33,16 +33,24 @@ test("Vietnamese localizes the title and new DOM text, and the language button c
       constructor(callback) { observe = callback; }
       observe() {}
     }
-    const PR = { $: () => btn, api: async (url, options) => requests.push([url, options.body.ui.lang]) };
+    let menuItems;
+    const PR = { $: () => btn, api: async (url, options) => requests.push([url, options.body.ui.lang]), menu: (anchor, items) => { menuItems = items; } };
     const context = { window: { PR, location, MutationObserver, addEventListener() {} }, document, location, MutationObserver,
       Node: { TEXT_NODE: 3, ELEMENT_NODE: 1 }, NodeFilter: { SHOW_TEXT: 4 } };
     for (const file of ["i18n.js", "lang-toggle.js"]) {
       runInNewContext(readFileSync(join(web, "js/common", file), "utf8"), context);
     }
     assert.equal(btn.textContent, label);
-    assert.equal(btn.title, tooltip);
-    await btn.onclick();
-    assert.deepEqual(requests, [["/api/prefs", next]]);
+    assert.equal(btn.title, title);
+    btn.onclick();
+    assert.deepEqual(Array.from(menuItems, i => i.label), ["繁體中文", "简体中文", "English", "Tiếng Việt"]);
+    assert.equal(menuItems.filter(i => i.icon === "check").length, 1);
+    const current = menuItems.find(i => i.icon === "check");
+    await current.fn();
+    assert.deepEqual(requests, []);
+    const other = lang === "vi" ? menuItems[2] : menuItems[3];
+    await other.fn();
+    assert.deepEqual(requests, [["/api/prefs", lang === "vi" ? "en" : "vi"]]);
     if (lang === "vi") {
       assert.equal(PR.lang, "vi");
       assert.equal(PR.latin, true);

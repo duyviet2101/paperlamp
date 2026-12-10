@@ -20,8 +20,8 @@ import i18n_check as ic  # noqa: E402
 
 EN = json.loads((ROOT / "easyread/web/i18n/en.json").read_text(encoding="utf-8"))
 HAN = re.compile("[一-鿿]")
-# Intentional Chinese: language switch label, Chinese-only date format, citation style, console logs.
-IGNORE = {"繁中", "月", "日 周", "日一二三四五六", "重置", ", 等"}
+# Intentional Chinese: language names in the language picker, Chinese-only date format, citation style, console logs.
+IGNORE = {"繁中", "简中", "繁體中文", "简体中文", "月", "日 周", "日一二三四五六", "重置", ", 等"}
 IGNORE_PREFIX = ("[Export]", "[MindElixir]")
 
 
