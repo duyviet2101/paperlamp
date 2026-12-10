@@ -23,6 +23,7 @@ after this marker; review them, port what is useful, then move the marker.
 | `155896c` | Bibliography entries keep page order across batches | `fix(translate): keep bibliography entries` |
 | `108e3f0` | Preserve literal backslashes in offline HTML titles | `fix(export): preserve literal backslashes in HTML titles` |
 | `8ba4d83` | Use a valid `EASYREAD_TARGET` as the default translation language when no target is saved | `feat(config): support EASYREAD_TARGET` |
+| `2891f6b` | Follow system theme changes in desktop tab iframes | `fix(desktop): follow system theme in tab iframes` |
 
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 

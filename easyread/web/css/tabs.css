@@ -483,6 +483,7 @@ body.autohide-tabs #panes {
   height: 100%;
   border: 0;
   background: var(--bg);
+  color-scheme: light dark;
 }
 .paper-pane.inactive {
   visibility: hidden;

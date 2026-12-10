@@ -630,6 +630,13 @@ test('tabs bar overlay activates when research workspace #rw-modal is opened', a
   assert.equal(context.document.body.classList.contains('modal-rw-open'), false);
 });
 
+test('tab iframes can follow the OS color scheme', () => {
+  const tabsCss = fs.readFileSync(path.join(__dirname, '../easyread/web/css/tabs.css'), 'utf8');
+  const baseCss = fs.readFileSync(path.join(__dirname, '../easyread/web/css/base.css'), 'utf8');
+  assert.match(tabsCss, /\.paper-pane\s*\{[^}]*color-scheme: light dark;/);
+  assert.doesNotMatch(baseCss, /color-scheme: light dark/);
+});
+
 test('tab switching preserves pane layout box and triggers instant margin relayout without top:0 stacking', async () => {
   const tabsCss = fs.readFileSync(path.join(__dirname, '../easyread/web/css/tabs.css'), 'utf8');
   const frozenMatch = tabsCss.match(/\.paper-pane\.frozen\s*\{([^}]*)\}/);

@@ -15,6 +15,7 @@ function page(url = "http://127.0.0.1:8765/", storage = new Map(), state = null,
   };
   const history = { state, replaceState(value, unused, url) { this.state = value; location.href = url; } };
   const nodes = new Map(), listeners = new Map(), windowEvents = new Map(), frames = [];
+  const schemeListeners = new Map();
   let rows = [], items = [], categories = [], prefsResult = null;
   const node = selector => {
     if (!nodes.has(selector)) nodes.set(selector, {
@@ -49,6 +50,7 @@ function page(url = "http://127.0.0.1:8765/", storage = new Map(), state = null,
   };
   const context = {
     window: { PR, addEventListener(name, fn) { windowEvents.set(name, fn); } },
+    matchMedia: query => ({ addEventListener(name, fn) { schemeListeners.set(`${query}:${name}`, fn); } }),
     document: { addEventListener(name, fn, capture) { const key = (capture ? "capture:" : "") + name; if (!listeners.has(key)) listeners.set(key, []); listeners.get(key).push(fn); } },
     location, history, URL, URLSearchParams,
     localStorage: { getItem: key => { if (blocked) throw new Error("storage blocked"); return storage.get(key) || null; },
@@ -59,6 +61,7 @@ function page(url = "http://127.0.0.1:8765/", storage = new Map(), state = null,
   };
   vm.runInNewContext(source("common/library-nav.js"), context);
   return { PR, location, history, storage, node, listeners, windowEvents,
+    preferColorScheme(matches) { schemeListeners.get("(prefers-color-scheme: dark):change")({ matches }); },
     get rows() { return rows; }, setItems(value) { items = value; },
     setPrefs(value) { prefsResult = value; },
     library(value, cats = ["分类"]) {
@@ -78,6 +81,17 @@ const papers = () => Array.from({ length: 20 }, (unused, i) => ({
   id: "p" + i, title_zh: "示例论文 " + String(i).padStart(2, "0"), tags: i === 19 ? [] : ["分类"],
   added: "2026-01-" + String(i + 1).padStart(2, "0"), last_opened: "", status: "unread",
 }));
+
+test("library reapplies the current theme preference when the OS color scheme changes", () => {
+  const p = page().library([]);
+  const applied = [];
+  p.PR.applyTheme = theme => applied.push(theme);
+  for (const [prefs, dark] of [[{ theme: "auto" }, true], [{ theme: "light" }, false], [{ theme: "dark" }, true], [{}, false]]) {
+    p.PR.ls.get = (key, fallback) => key === "easyread-prefs" ? prefs : fallback;
+    p.preferColorScheme(dark);
+  }
+  assert.deepEqual(applied, ["auto", "light", "dark", undefined]);
+});
 
 test("return restores category, query, sort and the visible paper through the real library scripts", async () => {
   const p = page().library(papers()); await p.boot();
