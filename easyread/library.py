@@ -1,6 +1,7 @@
 """文献库：一个目录里放多篇论文，每篇一个子目录（目录名就是 id，取 PDF 的 SHA-256 前 12 位）。"""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
@@ -8,6 +9,7 @@ import shutil
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urldefrag, urlsplit
 
 from . import page_check, sources
 from .i18n import tr
@@ -49,7 +51,8 @@ class Library:
         disc = ws.load("discussion") or {}
         job = ws.load("job") or {}
         tr = paper.get("translation", {})
-        if tr.get("done_pages") and not tr.get("gaps_checked"):  # 旧版本误记成已译的空页改回没译（#55），每篇只查一次
+        web = meta.get("source_type") == "web"
+        if not web and tr.get("done_pages") and not tr.get("gaps_checked"):  # 旧版本误记成已译的空页改回没译（#55），每篇只查一次
             try:
                 if page_check.repair_done(ws):
                     tr = (ws.load("paper") or {}).get("translation", {})
@@ -71,8 +74,12 @@ class Library:
                         abs_parts = [(nxt.get("zh") or nxt.get("en") or "").strip()]
                         break
         abstract = "\n".join(abs_parts) or meta.get("abstract_en", "")
+        thumb = "pages/page-001.webp"
+        if web:
+            from .weblog.cover import COVER
+            thumb = COVER
         return {
-            "id": ws.id, "display_title": meta.get("display_title", ""),
+            "id": ws.id, "source_type": "web" if web else "pdf", "display_title": meta.get("display_title", ""),
             "title_zh": meta.get("title_zh", ""), "title_en": meta.get("title_en", ""), "short_zh": meta.get("short_zh", ""), "target": meta.get("target", ""),
             "authors": meta.get("authors", ""), "affiliation": meta.get("affiliation", ""),
             "year": meta.get("year") or _year(meta.get("date", "")), "date": meta.get("date", ""),
@@ -96,7 +103,7 @@ class Library:
             "discussions": len(disc.get("entries", [])),
             "has_paper_note": bool((reader.get("paper_note") or {}).get("body")),
             "job": {k: job.get(k) for k in ("type", "state", "message", "done", "total", "updated", "error", "failed", "boundary_failed", "scope", "read", "model", "target", "pages", "cap_check", "page_cap", "usage", "usage_total")} if job else None,
-            "thumb": f"/p/{ws.id}/pages/page-001.webp" if (ws.root / "pages" / "page-001.webp").exists() else "",
+            "thumb": f"/p/{ws.id}/{thumb}" if (ws.root / thumb).is_file() else "",
         }
 
     def list(self) -> list[dict]:
@@ -199,10 +206,73 @@ class Library:
             })
         return ws, True
 
-    def fetch(self, ref: str) -> tuple[bytes, str, dict]:
+    def import_reference(self, ref: str, kind: str = "auto") -> tuple[Workspace, bool]:
+        """Resolve PDFs first; archive an HTML response when it has no downloadable PDF."""
+        if not isinstance(ref, str) or kind not in ("auto", "web", "pdf"):
+            raise ValueError(tr("无效的导入链接或类型。"))
+        ref = ref.strip().strip("<>")
+        url = urldefrag(ref)[0]
+        parsed = urlsplit(url)
+        digest = sha256_bytes(("web:" + url).encode())
+        scholarly = (parsed.hostname or "").lower() in ("arxiv.org", "www.arxiv.org", "doi.org", "openreview.net", "aclanthology.org")
+        allow_web = kind == "web" or (
+            kind == "auto" and parsed.scheme in ("http", "https") and not scholarly and not parsed.path.lower().endswith(".pdf")
+        )
+        if allow_web:
+            existing = self.ws(digest[:12])
+            if existing and existing.load("paper").get("meta", {}).get("source_type") == "web":
+                return existing, False
+        from .weblog import snapshot
+        if kind == "web":
+            html, meta, blocks = snapshot.fetch(url)
+        else:
+            try:
+                data, name, meta = self.fetch(ref, web=True) if allow_web else self.fetch(ref)
+                return self.create_from_pdf(data, name, meta)
+            except sources.HtmlWithoutPdf as error:
+                html, meta, blocks = snapshot.fetch(url, response=error.response)
+
+        from .weblog.cover import ensure
+        ws = Workspace(self.root / digest[:12])
+        ws.root.mkdir(parents=True, exist_ok=True)
+        with dir_lock(ws.root):
+            if ws.paper_path.exists():
+                return ws, False
+            (ws.root / "source.html").write_text(html, encoding="utf-8")
+            extensions = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "image/avif": ".avif"}
+            for block in blocks:
+                header, _, payload = block.get("src", "").partition(",")
+                mime = header.removeprefix("data:").removesuffix(";base64").lower()
+                if not header.startswith("data:image/") or not header.endswith(";base64") or mime not in extensions:
+                    continue
+                try:
+                    image = base64.b64decode(payload, validate=True)
+                except ValueError:
+                    continue
+                relative = "figures/" + block["id"] + extensions[mime]
+                (ws.root / "figures").mkdir(exist_ok=True)
+                (ws.root / relative).write_bytes(image)
+                block["src"] = relative
+            meta["source_sha256"] = digest
+            batches = list(range(1, meta["page_count"] + 1))
+            paper = {"schema": SCHEMA, "meta": meta, "blocks": blocks, "glossary": [], "references": [],
+                     "translation": {"done_pages": batches, "en_pages": batches, "gaps_checked": True}}
+            write_json_atomic(ws.discussion_path, empty_discussion())
+            write_json_atomic(ws.reader_path, empty_reader())
+            write_json_atomic(ws.item_path, {"added": now_iso(), "tags": [], "status": "unread", "starred": False})
+            write_json_atomic(ws.paper_path, paper)
+        try:
+            ensure(ws, paper)
+        except (OSError, ValueError):
+            log.exception("生成网页封面失败 %s", ws.id)
+        return ws, True
+
+    def fetch(self, ref: str, *, web: bool = False) -> tuple[bytes, str, dict]:
         """链接、arXiv 编号、DOI、标题 → (PDF, 文件名, 元数据)。见 sources.py。"""
         try:
-            return sources.fetch(ref)
+            return sources.fetch(ref, web=True) if web else sources.fetch(ref)
+        except sources.HtmlWithoutPdf:
+            raise  # Expected fallback for articles.
         except sources.SourceError as e:
             log.warning("导入失败 %s：%s", ref[:200], e)  # 用户说“某个链接导不进来”时能查到原因
             raise

@@ -12,6 +12,8 @@ _warming: set[str] = set()
 
 
 def refresh_layout(ws) -> None:
+    if (ws.load("paper") or {}).get("meta", {}).get("source_type") == "web":
+        return
     if (ws.load("job") or {}).get("state") in ("queued", "running"):
         return
     try:
@@ -26,6 +28,8 @@ def refresh_layout(ws) -> None:
 
 
 def warm(root: Path, gate=None) -> None:
+    if (root / "source.html").is_file() and not (root / "source.pdf").is_file():
+        return
     if str(root) in _warming or (root / "pages" / f"w{pdfwork.PANEL_WIDTH}").exists() and \
             len(list((root / "pages" / f"w{pdfwork.PANEL_WIDTH}").glob("*.webp"))) >= len(list((root / "pages").glob("page-*.webp"))):
         return

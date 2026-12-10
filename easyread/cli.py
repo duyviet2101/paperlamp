@@ -89,8 +89,7 @@ def cmd_import(a):
     elif Path(src).exists():
         ws, fresh = L.import_pdf_path(src)
     else:
-        data, name, meta = L.fetch(src)
-        ws, fresh = L.create_from_pdf(data, name, meta)
+        ws, fresh = L.import_reference(src)
     if not fresh and ws.load("paper").get("meta", {}).get("pages"):
         out(f"已在库里：{ws.id}")
         return

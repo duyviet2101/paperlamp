@@ -40,6 +40,21 @@ class SourceError(ValueError):
     pass
 
 
+class HtmlWithoutPdf(SourceError):
+    def __init__(self, message: str, response: tuple[bytes, str, str]):
+        super().__init__(message)
+        self.response = response
+
+
+def is_html(data: bytes, ctype: str) -> bool:
+    mime = ctype.partition(";")[0].strip().lower()
+    return not data.startswith(b"%PDF") and (
+        mime in ("text/html", "application/xhtml+xml")
+        or (mime in ("", "application/octet-stream", "text/plain")
+            and data[:256].lstrip().lower().startswith((b"<!doctype html", b"<html")))
+    )
+
+
 # ---------- 网络 ----------
 def _get(url: str, accept: str = "*/*", timeout: int = 60, limit: int = MAX_PDF) -> tuple[bytes, str, str]:
     """返回 (内容, Content-Type, 最终地址)。"""
@@ -197,7 +212,7 @@ def _first_last(name: str) -> str:
     return f"{first.strip()} {last.strip()}" if sep and first.strip() else name.strip()
 
 
-def _from_page(url: str) -> tuple[bytes, str, dict]:
+def _from_page(url: str, *, web: bool = False) -> tuple[bytes, str, dict]:
     data, ctype, final = _get(url, "text/html,application/pdf,*/*", 60)
     if data.startswith(b"%PDF"):
         return data, _name(final), {"url": url}
@@ -223,12 +238,20 @@ def _from_page(url: str) -> tuple[bytes, str, dict]:
         except SourceError:
             pass
     if meta.get("doi"):
-        return _from_s2(s2_lookup("DOI:" + meta["doi"]), meta["doi"])
-    raise SourceError(tr("这个网页里没找到能下载的 PDF。可能需要登录或订阅，请下载后拖进来"))
+        try:
+            return _from_s2(s2_lookup("DOI:" + meta["doi"]), meta["doi"])
+        except SourceError as error:
+            if web and is_html(data, ctype):
+                raise HtmlWithoutPdf(str(error), (data, ctype, final)) from error
+            raise
+    message = tr("这个网页里没找到能下载的 PDF。可能需要登录或订阅，请下载后拖进来")
+    if web and is_html(data, ctype):
+        raise HtmlWithoutPdf(message, (data, ctype, final))
+    raise SourceError(message)
 
 
 # ---------- 入口 ----------
-def fetch(ref: str) -> tuple[bytes, str, dict]:
+def fetch(ref: str, *, web: bool = False) -> tuple[bytes, str, dict]:
     ref = (ref or "").strip().strip("<>")
     if not ref:
         raise SourceError(tr("填一个链接、arXiv 编号、DOI 或论文标题"))
@@ -266,7 +289,7 @@ def fetch(ref: str) -> tuple[bytes, str, dict]:
         if m and "ncbi.nlm.nih.gov" in low:
             return _from_s2(s2_lookup("PMCID:" + m.group(1)), m.group(1))
         try:
-            return _from_page(ref)
+            return _from_page(ref, web=True) if web else _from_page(ref)
         except SourceError:
             m = re.search(r"(?<![\d.])(\d{4}\.\d{4,5})(?:v\d+)?(?![\d])", urllib.parse.urlparse(ref).path)
             if not m:  # 别的论文站：网页里找不到 PDF，但链接里有 arXiv 编号，就当 arXiv 论文
