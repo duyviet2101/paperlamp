@@ -207,7 +207,7 @@
     else statusIdle();
   };
 
-  PR.imageUrl = (rel) => ((S.paper?.meta || {}).source_type === "web" && /^https?:\/\//.test(rel) ? rel : mode === "static" ? S.images[rel] || "" : "/p/" + PR.pid + "/" + rel);
+  PR.imageUrl = (rel) => ((S.paper?.meta || {}).source_type === "web" && /^(https?:\/\/|data:image\/)/i.test(rel) ? rel : mode === "static" ? S.images[rel] || "" : "/p/" + PR.pid + "/" + rel);
   PR.pdfUrl = (page) => (mode === "static" ? "" : "/p/" + PR.pid + "/source.pdf#page=" + page);
   PR.canAsk = () => mode === "server" && S.engine && S.engine !== "none";
 

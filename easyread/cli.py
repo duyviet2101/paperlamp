@@ -121,8 +121,11 @@ def cmd_translate(a):
     done = set(tl.get("done_pages", [])) - set(tl.get("en_pages", []))
     pending = tl.get("boundary_pending", []) if not pages else []
     pages = pages or [p["n"] for p in paper["meta"]["pages"] if p["n"] not in done]
-    failed = translate_pages(ws, cfg, pages, threading.Event(), lambda d, t, m: out(f"[{d}/{t}] {m}"),
+    cancel = threading.Event()
+    failed = translate_pages(ws, cfg, pages, cancel, lambda d, t, m: out(f"[{d}/{t}] {m}"),
                              repair_only=pending)
+    from .category_suggestions import after_translation
+    after_translation(lib(), ws, cfg, cancel, pages, failed)
     if failed:
         out(tr("未完成的页或跨页句：{pages}，原因见 {path}", pages=sorted(failed), path=ws.root / "job.log"))
 

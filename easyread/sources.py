@@ -290,6 +290,8 @@ def fetch(ref: str, *, web: bool = False) -> tuple[bytes, str, dict]:
             return _from_s2(s2_lookup("PMCID:" + m.group(1)), m.group(1))
         try:
             return _from_page(ref, web=True) if web else _from_page(ref)
+        except HtmlWithoutPdf:
+            raise
         except SourceError:
             m = re.search(r"(?<![\d.])(\d{4}\.\d{4,5})(?:v\d+)?(?![\d])", urllib.parse.urlparse(ref).path)
             if not m:  # 别的论文站：网页里找不到 PDF，但链接里有 arXiv 编号，就当 arXiv 论文

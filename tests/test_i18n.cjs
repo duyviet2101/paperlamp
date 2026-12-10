@@ -60,6 +60,8 @@ test("Vietnamese localizes the title and new DOM text, and the language button s
       runInNewContext(readFileSync(join(web, "js/common/util.js"), "utf8"), context);
       assert.equal(PR.formatJobMessage("Translating pages 1–2, 4"), "Đang dịch trang 1–2, 4");
       assert.equal(PR.formatJobMessage("Đang xử lý bản gốc Trang 3"), "Đang xử lý bản gốc trang 3");
+    } else if (lang === "zh-CN") {
+      assert.equal(PR.t("EasyRead 风格"), "PaperLamp 风格");
     }
   }
 });

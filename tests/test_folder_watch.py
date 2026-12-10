@@ -247,11 +247,18 @@ class FolderWatchTest(unittest.TestCase):
             # Adding an auto-translate category via /api/p/<id>/item triggers enqueue
             ws2, _ = app.lib.create_from_pdf(_pdf_bytes("join-paper"), "join.pdf")
             app.jobs.enqueue.reset_mock()
-            code, item = req("POST", f"/api/p/{ws2.id}/item", {"add_category": "Inbox"})
+            # Renaming a category sends auto_translate=False and must NOT enqueue translation
+            code, item = req("POST", f"/api/p/{ws2.id}/item", {"tags": ["Inbox"], "auto_translate": False})
+            self.assertEqual(code, 200)
+            self.assertNotIn("auto_translate", item)
+            app.jobs.enqueue.assert_not_called()
+
+            ws3, _ = app.lib.create_from_pdf(_pdf_bytes("join-paper-2"), "join2.pdf")
+            code, item = req("POST", f"/api/p/{ws3.id}/item", {"add_category": "Inbox"})
             self.assertEqual(code, 200)
             self.assertIn("Inbox", item["tags"])
             self.assertEqual(app.jobs.enqueue.call_count, 1)
-            self.assertEqual(app.jobs.enqueue.call_args.args[0].id, ws2.id)
+            self.assertEqual(app.jobs.enqueue.call_args.args[0].id, ws3.id)
             self.assertEqual(app.jobs.enqueue.call_args.kwargs, {"translate_after": True, "scope": None})
 
             # Move category via /api/library/project-category

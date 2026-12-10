@@ -36,7 +36,7 @@
       if (act === "pin") L.togglePin(b.dataset.key);
       if (act === "rename") s.libRename = c;
       if (act === "cancel") s.libRename = null;
-      if (act === "rename-ok") { L.renameCat(c, PR.$("#libRenameInput").value); s.libRename = null; }
+      if (act === "rename-ok") { await L.renameCat(c, PR.$("#libRenameInput").value); s.libRename = null; }
       if (act === "del") await L.deleteCat(c, b);
       return true;
     },

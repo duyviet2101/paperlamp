@@ -408,7 +408,8 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
         elif btype == "figure":
             cap_key = f"{bid}#caption"
             caption = edits.get(cap_key, {}).get("zh") or b.get("caption_zh") or b.get("caption_en") or ""
-            src = images.get(b.get("src", "")) if b.get("src") else ""
+            raw_src = b.get("src", "")
+            src = images.get(raw_src) or (htmllib.escape(raw_src) if raw_src.startswith(("http://", "https://", "data:image/")) else "")
             page_n = b.get("page", 1)
             page_rel = f"pages/page-{page_n:03d}.webp"
             has_page = page_rel in images
@@ -502,9 +503,12 @@ def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, ex
     images = {}
     done = set((paper.get("translation") or {}).get("done_pages") or []) if mobile else set()
     rels = [p["img"] for p in paper.get("meta", {}).get("pages", []) if p.get("img") and p.get("n") not in done] + [b["src"] for b in paper.get("blocks", []) if b.get("src")]
+    root_resolved = ws.root.resolve()
     for rel in rels:
-        src = ws.root / rel
-        if not src.exists():
+        if rel.startswith(("http://", "https://", "data:")):
+            continue
+        src = (ws.root / rel).resolve()
+        if not src.is_relative_to(root_resolved) or not src.is_file():
             continue
         if assets:
             dst = assets / rel.replace("/", "-")

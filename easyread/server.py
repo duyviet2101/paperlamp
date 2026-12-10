@@ -690,7 +690,7 @@ class Handler(BaseHTTPRequestHandler):
                 before = set((ws.load("item") or {}).get("tags") or [])
                 res = ws.patch_item(body)
                 added = set(res.get("tags") or []) - before
-                if added and getattr(app, "folder_watch", None):
+                if added and body.get("auto_translate") is not False and getattr(app, "folder_watch", None):
                     app.folder_watch.maybe_translate_joined(ws, added)
                 return self._json(200, res)
             if action == "translate":

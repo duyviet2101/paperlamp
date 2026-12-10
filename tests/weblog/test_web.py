@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import json
 import tempfile
@@ -262,6 +263,45 @@ class WebTest(unittest.TestCase):
         self.assertIn('Content-Security-Policy', snapshot_html)
         self.assertEqual(self.lib.summary(self.lib.ws(explicit_web['id']))['source_type'], 'web')
         self.assertEqual(self.lib.summary(self.lib.ws(pdf_res['id']))['source_type'], 'pdf')
+
+    def test_offline_export_handles_svg_and_long_external_srcs_and_escapes_style_close(self):
+        from bs4 import BeautifulSoup
+        from easyread import build, sources
+        from easyread.weblog import snapshot
+
+        long_svg = 'data:image/svg+xml;base64,' + base64.b64encode(b'<svg>' + b'a' * 300 + b'</svg>').decode()
+        long_https = 'https://cdn.example.com/' + ('img/' * 70) + 'hero.png'
+        raw_html = (
+            f'<html><head><style>body{{color:red}}/*</style><meta http-equiv="refresh" content="0;url=https://evil.test">*/</style></head>'
+            f'<body><article><p>{TEXT}</p>'
+            f'<img src="{long_svg}" alt="SVG diagram"><img src="{long_https}" alt="External diagram"></article></body></html>'
+        ).encode('utf-8')
+        soup = BeautifulSoup(raw_html, 'html.parser')
+        assets = snapshot.Assets()
+        assets.get = lambda _u: None
+        html, meta, blocks = snapshot.freeze(soup, 'https://example.com/2026.04010/post', assets=assets)
+        self.assertNotIn('</style><meta', html)
+
+        ws, fresh = self.lib.create_from_pdf(b'%PDF-1.4\n%%EOF\n', 'seed.pdf')
+        self.assertTrue(fresh)
+        # Write a web paper directly containing the non-extracted long data:image/svg+xml and https:// figure srcs
+        (ws.root / 'source.html').write_text(html, encoding='utf-8')
+        meta['source_type'] = 'web'
+        ws.update('paper', lambda p: p.update(meta=meta, blocks=blocks, translation={'done_pages': [1], 'en_pages': [1]}))
+
+        out = build.build(ws, lang='en')
+        exported = out.read_text(encoding='utf-8')
+        self.assertIn(long_svg, exported)
+        self.assertIn(long_https, exported)
+        self.assertNotIn('</style><meta', exported)
+
+        # sources.fetch should propagate HtmlWithoutPdf even if URL path contains \d{4}\.\d{4,5}
+        def html_only(_url, *_args, **_kwargs):
+            return (b'<html><body><p>Plain article</p></body></html>', 'text/html', 'https://example.com/2026.04010/post')
+
+        with patch.object(sources, '_get', side_effect=html_only):
+            with self.assertRaises(sources.HtmlWithoutPdf):
+                sources.fetch('https://example.com/2026.04010/post', web=True)
 
 
 if __name__ == '__main__':

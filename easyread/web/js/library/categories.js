@@ -41,10 +41,13 @@
     L.saveSide(); L.render();
   };
 
-  async function patchMany(changes) {  // [[id, {字段}]]：先改界面，再逐个存（批量操作 batch.js 也用）
+  async function patchMany(changes, extra) {  // [[id, {字段}]]：先改界面，再逐个存（批量操作 batch.js 也用）
     changes.forEach(([id, f]) => Object.assign(L.byId(id) || {}, f));
     L.render();
-    for (const [id, f] of changes) await PR.api("/api/p/" + id + "/item", { method: "POST", body: f }).catch((e) => PR.toast(PR.t("保存失败：{msg}", { msg: PR.esc(e.message) })));
+    for (const [id, f] of changes) {
+      const body = extra ? Object.assign({}, f, extra) : f;
+      await PR.api("/api/p/" + id + "/item", { method: "POST", body }).catch((e) => PR.toast(PR.t("保存失败：{msg}", { msg: PR.esc(e.message) })));
+    }
     L.load();
   }
   L.patchMany = patchMany;
@@ -68,7 +71,8 @@
     if (!to || to === from) return L.render();
     if (T.under(to, from)) { PR.toast(PR.t("不能把分类放进它自己的子分类里")); return L.render(); }
     if (L.cats().includes(to)) { PR.toast(PR.t("已经有叫“{name}”的分类", { name: PR.esc(T.label(to)) })); return L.render(); }
-    if (L.hasFolderUnder?.(from) && !(await L.moveFolderCategories(from, to))) return;
+    const linked = Boolean(L.hasFolderUnder?.(from));
+    if (linked && !(await L.moveFolderCategories(from, to))) return;
     const mv = (c) => T.move(c, from, to);
     const mvKey = (k) => (k.startsWith("c:") ? "c:" + mv(k.slice(2)) : k);
     L.side.cats = L.cats().map(mv);
@@ -79,9 +83,9 @@
     if (L.tag && T.under(L.tag, from)) L.tag = mv(L.tag);
     L.saveSide();
     const touched = L.items.filter((i) => L.inCat(i, from)).map((i) => [i.id, { tags: Array.from(new Set(i.tags.map(mv))) }]);
-    if (touched.length) return patchMany(touched);
+    if (touched.length) return patchMany(touched, { auto_translate: false });
     L.render();
-    if (L.hasFolderUnder?.(to)) L.load();
+    if (linked) L.load();
   };
   L.moveCatTo = (c, parent) => L.renameCat(c, (parent ? parent + T.SEP : "") + T.leaf(c));
 

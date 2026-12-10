@@ -124,9 +124,9 @@
   async function importFiles(files) {
     const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
     if (!pdfs.length) return PR.toast(PR.t("只支持 PDF 文件"));
-    close();
     const keepFilename = pref().keepFilename ? 1 : 0;
     let o = opts();
+    close();
     if (o.translate && !(await PR.confirmMineruCloudUpload())) return;
     // 一次拖进来很多篇：默认先只导入，免得按上次的设置把额度一下子用光
     if (pdfs.length > BULK && o.translate) {

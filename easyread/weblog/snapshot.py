@@ -122,7 +122,7 @@ class Assets:
         try:
             data, ctype, final = sources._get(url, '*/*', 8, min(self.remaining, 8 * 1024 * 1024))
             self.remaining -= len(data)
-            self.cache[url] = (data, ctype.split(';')[0], final)
+            self.cache[url] = (data, ctype.split(';')[0].strip().lower(), final)
         except sources.SourceError:
             self.missing.append(url)
         return self.cache[url]
@@ -150,7 +150,8 @@ class Assets:
             url = urljoin(base, raw)
             # CSS imports via url() still resolve remotely rather than embedding CSS as a font/image.
             return 'url("' + self.uri(url).replace('"', '%22') + '")'
-        return re.sub(r'url\(([^)]+)\)', resource, css)
+        css = re.sub(r'url\(([^)]+)\)', resource, css)
+        return re.sub(r'</style', r'\\3c/style', css, flags=re.I)
 
 
 def freeze(soup, url, *, assets=None):

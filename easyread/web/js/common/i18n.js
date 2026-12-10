@@ -7,7 +7,7 @@ window.PR = window.PR || {};
   try { dict = JSON.parse((document.getElementById("pr-i18n") || {}).textContent || "{}"); } catch (e) { dict = {}; }
   try { zhTw = JSON.parse((document.getElementById("pr-zh-tw") || {}).textContent || "{}"); } catch (e) { zhTw = {}; }
   // PaperLamp: show the product name without editing upstream strings or dictionaries.
-  const brand = (s) => typeof s === "string" ? s.replace(/PaperRead/g, "PaperLamp") : s;
+  const brand = (s) => typeof s === "string" ? s.replace(/PaperRead|EasyRead/g, "PaperLamp") : s;
   for (const d of [dict, zhTw]) for (const k in d) d[k] = brand(d[k]);
   const locale = document.documentElement.lang.toLowerCase();
   PR.lang = locale === "en" || locale === "vi" ? locale : locale === "zh-cn" ? "zh" : "zh-TW";

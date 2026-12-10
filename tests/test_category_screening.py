@@ -229,6 +229,25 @@ class CategoryScreeningTest(unittest.TestCase):
         self.assertTrue(reloaded.delete({"id": broken_id})["ok"])
         self.assertNotIn(broken_id, reloaded.tasks)
 
+    def test_cli_translate_invokes_after_translation_hook(self):
+        from easyread import cli
+
+        ws, _ = self.lib.create_from_pdf(b"%PDF-1.4\n%%EOF\n", "cli-hook.pdf")
+        ws.update("paper", lambda p: p["meta"].update(pages=[{"n": 1}]))
+        args = type("Args", (), {"id": ws.id, "pages": None})()
+        with (
+            patch.object(cli, "find", return_value=ws),
+            patch.object(cli, "lib", return_value=self.lib),
+            patch.object(cli, "running_server", return_value=None),
+            patch("easyread.translate.translate_pages", return_value={}),
+            patch("easyread.category_suggestions.after_translation") as hook,
+        ):
+            cli.cmd_translate(args)
+        hook.assert_called_once()
+        self.assertIs(hook.call_args.args[1], ws)
+        self.assertEqual(hook.call_args.args[4], [1])
+        self.assertEqual(hook.call_args.args[5], {})
+
 
 if __name__ == "__main__":
     unittest.main()

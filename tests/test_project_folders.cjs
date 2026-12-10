@@ -233,3 +233,146 @@ test("bulk-import folder watch toggle posts to /api/migrate/watch", async () => 
     keep_filename: false,
   });
 });
+
+test("renameCat passes auto_translate=false for papers and reloads empty linked folder", async () => {
+  const calls = [];
+  let loads = 0;
+  const { L } = makeEnv((url, opts) => {
+    calls.push({ url, body: opts?.body });
+    return { ok: true };
+  });
+  L.load = async () => { loads++; };
+  L.useProjects([
+    { id: "p1", path: "/tmp/a", name: "A", category: "Alpha", auto_translate: true, papers: [] },
+    { id: "p2", path: "/tmp/b", name: "B", category: "Beta", auto_translate: true, papers: ["id1"] },
+  ]);
+  L.items = [{ id: "id1", tags: ["Beta"] }];
+
+  // Empty linked category must still trigger L.load() so stale L.projects refreshes
+  await L.renameCat("Alpha", "AlphaRenamed");
+  assert.equal(loads, 1);
+
+  // Linked category with papers must pass auto_translate: false on tag rewrite
+  calls.length = 0;
+  await L.renameCat("Beta", "BetaRenamed");
+  const itemPatch = calls.find(c => c.url === "/api/p/id1/item");
+  assert.deepEqual({ tags: Array.from(itemPatch.body.tags), auto_translate: itemPatch.body.auto_translate }, { tags: ["BetaRenamed"], auto_translate: false });
+});
+
+test("confirm popover attaches to open modal dialog rather than document.body", async () => {
+  const bodyChildren = [], modalChildren = [];
+  const modalDlg = { appendChild(el) { modalChildren.push(el); } };
+  const PR = {
+    t: s => s,
+    esc: s => String(s),
+    ls: { get: (_k, d) => d, set() {} },
+    el: (_tag, _attrs, html) => ({
+      classList: { add() {}, remove() {} },
+      addEventListener() {},
+      querySelector: () => ({ focus() {}, select() {} }),
+      contains: () => false,
+      remove() {},
+      style: {},
+      offsetWidth: 200,
+      offsetHeight: 100,
+      html,
+    }),
+  };
+  const context = {
+    window: { PR },
+    PR,
+    document: {
+      body: { appendChild(el) { bodyChildren.push(el); } },
+      querySelector: sel => (sel === "dialog[open]" ? modalDlg : null),
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    innerWidth: 1200,
+    innerHeight: 800,
+    requestAnimationFrame: fn => fn(),
+    setTimeout,
+  };
+  vm.runInNewContext(source("common/confirm.js"), context);
+  PR.confirm({ title: "Delete?" });
+  assert.equal(modalChildren.length, 1);
+  assert.equal(bodyChildren.length, 0);
+});
+
+test("importFiles reads open dialog none choice before closing dialog inside auto-translate category", async () => {
+  const apiUrls = [];
+  let dlgOpen = false;
+  const afterNoneBtn = { dataset: { after: "none" }, classList: { toggle() {} }, disabled: false };
+  const makeStub = () => ({
+    value: "",
+    hidden: false,
+    disabled: false,
+    innerHTML: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    addEventListener() {},
+    querySelector: () => ({ innerHTML: "" }),
+  });
+  const nodes = {
+    "#importDlg": {
+      classList: {
+        add() { dlgOpen = true; },
+        remove() { dlgOpen = false; },
+        contains: c => c === "open" && dlgOpen,
+      },
+      querySelector: () => ({ innerHTML: "" }),
+      addEventListener() {},
+    },
+    "#afterSeg .on": afterNoneBtn,
+    "#impModel": { value: "", insertAdjacentHTML() {} },
+    "#impTarget": { value: "vi" },
+    "#arxivRef": { value: "", focus() {} },
+    "#fileInput": { value: "", addEventListener() {} },
+    "#importBtn": makeStub(),
+    "#dropOverlay": makeStub(),
+  };
+  const listeners = {};
+  const PR = {
+    t: s => s,
+    esc: s => String(s),
+    icon: () => "",
+    target: "vi",
+    targetName: () => "Vietnamese",
+    opt: () => "",
+    $: (sel) => (sel === "#afterSeg .on" ? (dlgOpen ? afterNoneBtn : null) : nodes[sel] || makeStub()),
+    $$: () => [],
+    ls: { get: (_k, d) => d ?? { after: "none", scope: "all" }, set() {} },
+    toast() {},
+    confirmMineruCloudUpload: async () => true,
+    api: async (url) => {
+      apiUrls.push(url);
+      if (url === "/api/chat/models") return { models: [], translate: "" };
+      return { id: "p1", new: true };
+    },
+    lib: {
+      engine: "codex",
+      engineLabel: "Codex",
+      tag: "Weekly",
+      folderAutoTranslate: () => true,
+      load: async () => {},
+      select() {},
+    },
+  };
+  const context = {
+    window: { PR, addEventListener() {} },
+    document: { addEventListener() {} },
+    setTimeout: () => 0,
+  };
+  vm.runInNewContext(source("library/import.js"), context);
+
+  // Drop/import while dialog is open with "none" selected must send translate=0
+  const dropListeners = {};
+  context.window.addEventListener = (name, fn) => { dropListeners[name] = fn; };
+  vm.runInNewContext(source("library/import.js"), context);
+  PR.openImport();
+  assert.equal(dlgOpen, true);
+  await dropListeners.drop({
+    preventDefault() {},
+    dataTransfer: { types: ["Files"], files: [{ name: "test.pdf", type: "application/pdf" }] },
+  });
+  const impUrl = apiUrls.find(u => u.startsWith("/api/import?"));
+  assert.match(impUrl, /translate=0/);
+});
