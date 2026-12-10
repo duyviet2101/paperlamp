@@ -24,6 +24,7 @@ after this marker; review them, port what is useful, then move the marker.
 | `108e3f0` | Preserve literal backslashes in offline HTML titles | `fix(export): preserve literal backslashes in HTML titles` |
 | `8ba4d83` | Use a valid `EASYREAD_TARGET` as the default translation language when no target is saved | `feat(config): support EASYREAD_TARGET` |
 | `2891f6b` | Follow system theme changes in desktop tab iframes | `fix(desktop): follow system theme in tab iframes` |
+| `dead9f6`, `1b6e01e` | Queue at least 64 HTTP connections and preserve larger Python defaults | `fix(server): increase HTTP listen backlog` |
 
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 
