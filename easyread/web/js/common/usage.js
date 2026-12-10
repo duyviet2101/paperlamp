@@ -24,6 +24,7 @@ window.PR = window.PR || {};
     if (h < 24) return h ? PR.t("{h} 小时 {m} 分钟后重置", { h, m }) : PR.t("{m} 分钟后重置", { m });
     const d = new Date(ts * 1000);
     const time = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if (PR.lang === "vi") return PR.t("{date} {time} 重置", { date: d.toLocaleDateString("vi-VN", { weekday: "short", month: "numeric", day: "numeric" }), time });
     if (PR.lang === "en") return "Resets " + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + ", " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + " " + d.getDate() + " " + time;
     return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 周" + "日一二三四五六"[d.getDay()] + " " + time + " 重置";  // i18n-ok
   }

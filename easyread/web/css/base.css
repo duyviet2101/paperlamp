@@ -36,8 +36,8 @@
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
   --bar-h: 50px;
 }
-/* 英文界面：西文字体排前面，否则中文字体会把弯引号、撇号画成全角 */
-html[lang="en"] {
+/* English and Vietnamese UI: prefer Latin fonts for punctuation and diacritics. */
+html:is([lang="en"], [lang="vi"]) {
   --ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
   --serif-zh: "Source Serif 4", "Source Serif Pro", Charter, "Iowan Old Style", Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, serif;
   --sans-zh: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;

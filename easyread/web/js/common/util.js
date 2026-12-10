@@ -103,7 +103,7 @@ window.PR = window.PR || {};
     if (s < 3600) return PR.t("{n} 分钟前", { n: Math.floor(s / 60) });
     if (s < 86400) return PR.t("{n} 小时前", { n: Math.floor(s / 3600) });
     if (s < 86400 * 30) return PR.t("{n} 天前", { n: Math.floor(s / 86400) });
-    return new Date(iso).toLocaleDateString(PR.lang === "en" ? "en-US" : PR.lang === "zh-TW" ? "zh-TW" : "zh-CN");
+    return new Date(iso).toLocaleDateString(PR.lang === "vi" ? "vi-VN" : PR.lang === "en" ? "en-US" : PR.lang === "zh-TW" ? "zh-TW" : "zh-CN");
   };
 
   PR.uid = (p) => (p || "n") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -223,7 +223,6 @@ window.PR = window.PR || {};
     if (!jobOrMsg) return "";
     const raw = typeof jobOrMsg === "string" ? jobOrMsg : (jobOrMsg.message || "");
     const read = typeof jobOrMsg === "object" && jobOrMsg ? !!jobOrMsg.read : false;
-    const isEn = PR.lang === "en";
     if (!raw) {
       if (typeof jobOrMsg === "object" && jobOrMsg && jobOrMsg.state === "queued") return PR.t("排队中");
       return PR.t("处理中");
@@ -232,12 +231,14 @@ window.PR = window.PR || {};
     const direct = PR.t(trimmed);
     if (direct !== trimmed) return direct;
 
-    const pageMatch = trimmed.match(/^(正在(?:翻译|翻譯)|正在整理原文|Translating|Processing original)\s*(.*)$/);
-    if (pageMatch) {
-      const verbRaw = pageMatch[1];
-      const rest = pageMatch[2].trim();
-      const isRead = read || verbRaw.includes("整理") || verbRaw.includes("original"); // i18n-ok: message keyword parsing
-      const verb = isEn ? (isRead ? "Processing original" : "Translating") : (isRead ? PR.t("正在整理原文") : PR.t("正在翻译"));
+    const processing = PR.t("正在整理原文");
+    const translating = PR.t("正在翻译");
+    const prefix = [processing, translating].find(verb => trimmed === verb || trimmed.startsWith(verb + " ")) ||
+      trimmed.match(/^(正在(?:翻译|翻譯)|正在整理原文|Translating|Processing original)/)?.[0];
+    if (prefix) {
+      const rest = trimmed.slice(prefix.length).trim();
+      const isRead = read || prefix === processing || prefix.includes("整理") || prefix.includes("original"); // i18n-ok: message keyword parsing
+      const verb = isRead ? (PR.lang === "en" ? "Processing original" : processing) : translating;
       if (!rest) return verb;
 
       const ranges = [];
@@ -249,16 +250,17 @@ window.PR = window.PR || {};
       }
 
       if (ranges.length > 0) {
-        if (isEn) {
+        if (PR.latin) {
           const formattedRanges = ranges.map(r => r.b ? `${r.a}–${r.b}` : `${r.a}`).join(", ");
-          const pageWord = ranges.length > 1 || ranges.some(r => r.b) ? "pages" : "page";
-          return `${verb} ${pageWord} ${formattedRanges}`;
+          return ranges.length > 1 || ranges.some(r => r.b)
+            ? PR.t("{verb} 第 {pages} 页", { verb, pages: formattedRanges })
+            : PR.t("{verb} 第 {page} 页", { verb, page: formattedRanges });
         } else {
           const formattedRanges = ranges.map(r => r.b ? PR.t("第 {a}–{b} 页", { a: r.a, b: r.b }) : PR.t("第 {page} 页", { page: r.a })).join(PR.t("、"));
           return verb + formattedRanges;
         }
       }
-      return isEn ? `${verb} ${rest}` : `${verb}${rest}`;
+      return PR.latin ? `${verb} ${rest}` : `${verb}${rest}`;
     }
 
     return trimmed;

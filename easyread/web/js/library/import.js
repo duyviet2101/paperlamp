@@ -13,7 +13,7 @@
   const pref = () => {
     const saved = PR.ls.get("easyread-import", null);
     // 英文界面第一次导入默认读原文：母语是英文的人多半不需要译文，要翻译时再选
-    const p = Object.assign({ auto: true, scope: "all", from: 1, to: 10 }, saved || (PR.lang === "en" ? { after: "read" } : {}));
+    const p = Object.assign({ auto: true, scope: "all", from: 1, to: 10 }, saved || (PR.latin ? { after: "read" } : {}));
     if (p.scope === "first") Object.assign(p, { scope: "range", from: 1, to: p.first || 10 });  // 旧的“前几页”
     if (!p.after) p.after = p.auto ? "translate" : "none";  // 旧的“导入后翻译”勾选框
     return p;

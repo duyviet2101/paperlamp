@@ -1,5 +1,4 @@
-/* 界面语言。代码里只写中文：PR.t("已导入 {n} 篇", { n })；中文原文就是键，英文在 web/i18n/en.json。
-   后端返回页面时按系统语言（或设置里选的）写好 <html lang>，英文时把词典塞进 #pr-i18n。 */
+/* The backend sets <html lang> and embeds the English or Vietnamese dictionary in #pr-i18n. */
 window.PR = window.PR || {};
 (function (PR) {
   "use strict";
@@ -10,13 +9,16 @@ window.PR = window.PR || {};
   // PaperLamp: show the product name without editing upstream strings or dictionaries.
   const brand = (s) => typeof s === "string" ? s.replace(/PaperRead/g, "PaperLamp") : s;
   for (const d of [dict, zhTw]) for (const k in d) d[k] = brand(d[k]);
-  if (document.title) document.title = brand(document.title);
-  PR.lang = document.documentElement.lang === "en" ? "en" : document.documentElement.lang.toLowerCase() === "zh-cn" ? "zh" : "zh-TW";
+  const locale = document.documentElement.lang.toLowerCase();
+  PR.lang = locale === "en" || locale === "vi" ? locale : locale === "zh-cn" ? "zh" : "zh-TW";
+  PR.latin = PR.lang === "en" || PR.lang === "vi";
   PR.langChoice = document.documentElement.dataset.langChoice || "zh-TW";
   PR.target = document.documentElement.dataset.target || "zh-TW";  // 译文语言（论文翻成什么），名字表在 util.js
 
+  const messages = PR.latin ? dict : PR.lang === "zh-TW" ? zhTw : {};
   const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
-  PR.t = (zh, vars) => fill(PR.lang === "en" ? dict[zh] || brand(zh) : PR.lang === "zh-TW" ? zhTw[zh] || brand(zh) : brand(zh), vars);
+  PR.t = (zh, vars) => fill(messages[zh] || brand(zh), vars);
+  if (document.title) document.title = messages[document.title] || brand(document.title);
 
   /* 写死在 HTML 里的中文：按原文整句对照替换，HTML 不用改 */
   const CJK = /[一-鿿]/;
@@ -24,14 +26,14 @@ window.PR = window.PR || {};
   const USER_CONTENT = "[data-no-i18n], #paper .blk, #paper .paper-head h1, #paper .paper-head .kicker, #paper .paper-head .title-en, #paper .paper-head .byline, #paper .demo-credit, .rw-paper h3, .rw-paper .meta, .rw-paper .abstract, .rw-path-card h3, .rw-path-card .meta, .rw-path-card > div > p:not(.rw-source), .rp-node, .markdown-body";
   const isUserContent = (el) => el && el.closest && el.closest(USER_CONTENT);
   PR.translateDom = function (root) {
-    if (PR.lang !== "en" && PR.lang !== "zh-TW") return;
+    if (!PR.latin && PR.lang !== "zh-TW") return;
     root = root || document.body;
     if (root.nodeType === Node.TEXT_NODE) {
       if (isUserContent(root.parentElement)) return;
       const raw = root.nodeValue, key = raw.trim();
       if (key && CJK.test(key)) {
-        const translated = PR.lang === "en" ? dict[key] : zhTw[key];
-        if (translated && translated !== key) root.nodeValue = raw.replace(key, translated);
+        const translated = messages[key];
+        if (translated && translated !== key) root.nodeValue = raw.replace(key, () => translated);
       }
       return;
     }
@@ -40,15 +42,15 @@ window.PR = window.PR || {};
       if (isUserContent(n.parentElement)) continue;
       const raw = n.nodeValue, key = raw.trim();
       if (key && CJK.test(key)) {
-        const translated = PR.lang === "en" ? dict[key] : zhTw[key];
-        if (translated && translated !== key) n.nodeValue = raw.replace(key, translated);
+        const translated = messages[key];
+        if (translated && translated !== key) n.nodeValue = raw.replace(key, () => translated);
       }
     }
     const elements = root.nodeType === Node.ELEMENT_NODE ? [root, ...root.querySelectorAll("*")] : root.querySelectorAll("*");
     elements.forEach((el) => { if (isUserContent(el)) return; ATTRS.forEach((a) => {
       const v = el.getAttribute(a);
       if (v && CJK.test(v)) {
-        const translated = PR.lang === "en" ? dict[v.trim()] : zhTw[v.trim()];
+        const translated = messages[v.trim()];
         // zh-TW entries often intentionally map a Traditional Chinese label to itself.
         // Setting the same attribute still emits a MutationObserver record and would
         // make the DOM translator observe itself forever.
@@ -56,9 +58,7 @@ window.PR = window.PR || {};
       }
     }); });
   };
-  if (PR.lang === "en" || PR.lang === "zh-TW") {
-    const translatedTitle = PR.lang === "en" ? dict[document.title] : zhTw[document.title];
-    if (translatedTitle) document.title = translatedTitle;
+  if (PR.latin || PR.lang === "zh-TW") {
     const watchDom = () => {
       PR.translateDom(document.body);
       if (!window.MutationObserver) return;
