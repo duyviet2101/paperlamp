@@ -64,6 +64,14 @@
     if (go) PR.jumpTo("b-" + go.dataset.mediaGo);
     else PR.openPage(Number(page.dataset.mediaPage), page.dataset.mediaBlock);
   }, true);
+  document.addEventListener("contextmenu", (e) => {
+    const preview = e.target.closest(".media-preview[data-media-block]");
+    if (!preview || getSelection().toString()) return;
+    const items = PR.mediaExportItems?.(PR.blockById[preview.dataset.mediaBlock], preview, e.target);
+    if (!items?.length) return;
+    e.preventDefault();
+    PR.menu({ x: e.clientX, y: e.clientY }, items);
+  });
   document.addEventListener("error", (e) => {
     if (!e.target.matches || !e.target.matches(".media-image img")) return;
     e.target.hidden = true;

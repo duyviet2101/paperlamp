@@ -112,6 +112,8 @@
       const to = target(p);
       if (to != null && to > 0 && Math.abs(to - scrollY) > 2) window.scrollTo({ top: to, behavior: "auto" });
     };
+    // The saved block is already mounted. Keep correcting for layout changes.
+    if (paper?.querySelector?.("[data-paper-chunk]")) requestAnimationFrame(() => { land(); show(); });
     if (paper) paper.classList.add("landing");
     window.scrollTo({ top: at, behavior: "auto" });
     userInput.forEach((n) => window.addEventListener(n, stop, { passive: true }));

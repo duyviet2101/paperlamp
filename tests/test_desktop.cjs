@@ -17,10 +17,14 @@ async function desktop(platform = "darwin", lock = true, ready = true, argv = []
   const windows = [], launches = [], menus = [], stages = [], handlers = new Map();
   const ipcMain = new EventEmitter();
   ipcMain.handle = (name, fn) => handlers.set(name, fn);
+  const saves = [];
   class Window extends EventEmitter {
-    constructor() {
+    constructor(options) {
       super();
+      this.zoom = options.webPreferences.zoomFactor;
       this.webContents = new EventEmitter();
+      this.webContents.setZoomFactor = value => { this.zoom = value; };
+      this.webContents.getZoomFactor = () => this.zoom;
       this.webContents.setWindowOpenHandler = () => {};
       this.webContents.mainFrame = { url: "http://127.0.0.1:9876/" };
       this.webContents.isDestroyed = () => false;
@@ -31,8 +35,9 @@ async function desktop(platform = "darwin", lock = true, ready = true, argv = []
       this.webContents.send = channel => { queueMicrotask(() => ipcMain.emit("easyread:page-saved", { sender: this.webContents, senderFrame: this.webContents.mainFrame })); };
       windows.push(this);
     }
+    static fromWebContents(sender) { return windows.find(win => win.webContents === sender); }
     static getAllWindows() { return windows.filter(w => !w.closed); }
-    async loadURL(url) { this.url = url; }
+    async loadURL(url) { this.url = url; this.zoom = 1; }
     show() { this.shown = true; }
     focus() { this.focused = true; }
     isMinimized() { return false; }
@@ -56,8 +61,8 @@ async function desktop(platform = "darwin", lock = true, ready = true, argv = []
   };
   const proc = new EventEmitter();
   Object.assign(proc, { platform, env: {}, resourcesPath: "/tmp/Resources", argv: ["EasyRead.exe", ...argv] });
-  const fakeRequire = name => name === "electron" ? { app, BrowserWindow: Window, Menu, ipcMain, dialog: { showErrorBox() {}, showOpenDialog: async () => ({ canceled: false, filePaths: ["/tmp/chosen"] }) }, shell: {} }
-    : name === "child_process" ? childProcess : name === "fs" ? { existsSync: () => true }
+  const fakeRequire = name => name === "electron" ? { app, BrowserWindow: Window, Menu, ipcMain, dialog: { showErrorBox() {}, showOpenDialog: async () => ({ canceled: false, filePaths: ["/tmp/chosen"] }), showSaveDialog: async (win, opts) => { saves.push({ win, opts }); return { filePath: "/tmp/export" }; } }, shell: {} }
+    : name === "child_process" ? childProcess : name === "fs" ? { existsSync: () => true, promises: { async writeFile(path, bytes) { saves.push({ path, bytes }); } } }
     : name === "http" ? { request(url, options, callback) {
       const req = new EventEmitter(); req.setTimeout = () => {}; req.end = () => queueMicrotask(() => {
         const res = new EventEmitter(); res.statusCode = 200; res.setEncoding = () => {}; callback(res);
@@ -72,10 +77,10 @@ async function desktop(platform = "darwin", lock = true, ready = true, argv = []
     : name === "./desktop-tabs.cjs" ? require("../electron/desktop-tabs.cjs")
     : name === "./deep-link.cjs" ? require("../electron/deep-link.cjs")
     : name === "electron-updater" ? { autoUpdater: {} }
-    : name === "./window-state.cjs" ? { options: () => ({ opts: { width: 1440, height: 960 }, maximized: false }), track() {} }
+    : name === "./window-state.cjs" ? { options: () => ({ opts: { width: 1440, height: 960 }, maximized: false, zoomFactor: 1.3 }), track() {} }
     : require(name);
   const source = fs.readFileSync(path.join(__dirname, "../electron/main.cjs"), "utf8");
-  vm.runInNewContext(source, { require: fakeRequire, process: proc, __dirname: "/tmp/electron", setTimeout, clearTimeout, console });
+  vm.runInNewContext(source, { require: fakeRequire, process: proc, __dirname: "/tmp/electron", setTimeout, clearTimeout, console, Buffer });
   const settled = async () => {
     // createWindow awaits several microtask turns: loading screen, backend
     // readiness, and the final navigation.  Drain them so assertions observe
@@ -83,7 +88,7 @@ async function desktop(platform = "darwin", lock = true, ready = true, argv = []
     for (let i = 0; i < 4; i += 1) await new Promise(resolve => setImmediate(resolve));
   };
   await settled();
-  return { app, windows, launches, menus, handlers, stages, settled };
+  return { app, windows, launches, menus, handlers, saves, stages, settled };
 }
 
 test("macOS keeps native editing roles and offers input context actions", async () => {
@@ -234,4 +239,66 @@ test("preload reports a failed or rejected tab save to the main process", async 
   bridge.onBeforeQuit(async () => [true, true]);
   await listener();
   assert.equal(sent.at(-1)[1].ok, true);
+});
+
+test("desktop zoom restores after startup, steps with modifiers, and clamps or resets", async () => {
+  const d = await desktop();
+  const win = d.windows[0];
+  assert.equal(win.zoom, 1.3);
+  const press = (key, modifiers) => {
+    const event = { preventDefault() { this.prevented = true; } };
+    win.webContents.emit("before-input-event", event, { type: "keyDown", key, ...modifiers });
+    return event.prevented;
+  };
+  assert.ok(press("+", { meta: true }));
+  assert.equal(win.zoom, 1.4);
+  assert.ok(press("-", { control: true }));
+  assert.equal(win.zoom, 1.3);
+  assert.equal(press("=", { meta: true, alt: true }), undefined);
+  for (let i = 0; i < 25; i++) press("=", { meta: true });
+  assert.equal(win.zoom, 2);
+  for (let i = 0; i < 25; i++) press("-", { control: true });
+  assert.equal(win.zoom, 0.5);
+  assert.ok(press("0", { control: true }));
+  assert.equal(win.zoom, 1);
+  d.app.quit();
+});
+
+test("native save accepts PNG and TSV through the trusted window", async () => {
+  const d = await desktop();
+  const win = d.windows[0];
+  const sender = win.webContents;
+  for (const ext of ["png", "tsv"]) {
+    const file = { filename: "folder/export." + ext, contentBase64: "YQBi", filters: [{ name: ext.toUpperCase(), extensions: [ext] }] };
+    await d.handlers.get("easyread:save-file")({ sender, senderFrame: sender.mainFrame }, file);
+    const [dialog, write] = d.saves.slice(-2);
+    assert.equal(dialog.win, win);
+    assert.equal(dialog.opts.defaultPath, "export." + ext);
+    assert.equal(dialog.opts.filters[0].extensions[0], ext);
+    assert.deepEqual(write.bytes, Buffer.from([97, 0, 98]));
+  }
+  d.app.quit();
+});
+
+test("window state saves zoom and loads a clamped value", () => {
+  let saved;
+  const app = { getPath: () => "/tmp" };
+  const area = { width: 1440, height: 960, x: 0, y: 0 };
+  const screen = { getPrimaryDisplay: () => ({ workAreaSize: area }), getDisplayMatching: () => ({ workArea: area }) };
+  const filesystem = { writeFileSync: (_, value) => { saved = value; }, readFileSync: () => saved };
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../electron/window-state.cjs"), "utf8"), {
+    module, require: name => name === "electron" ? { app, screen } : name === "fs" ? filesystem : require(name),
+  });
+  const state = module.exports;
+  const win = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false, isMinimized: () => false, isFullScreen: () => false, isMaximized: () => false,
+    getNormalBounds: () => area, webContents: { getZoomFactor: () => 1.6 },
+  });
+  assert.equal(state.options().zoomFactor, 1);
+  state.track(win);
+  win.emit("close");
+  assert.equal(state.options().zoomFactor, 1.6);
+  saved = JSON.stringify({ bounds: area, zoomFactor: 3 });
+  assert.equal(state.options().zoomFactor, 2);
 });

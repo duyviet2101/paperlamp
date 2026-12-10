@@ -45,7 +45,7 @@
     el.classList.add("current");
     if (opts && opts.scroll) PR.centerOn(el);  // J/K：放到屏幕中间
     if (!opts || opts.bar !== false) showBar();
-    if (PR.syncPage && PR.$(".pv-follow input").checked) PR.syncPage(true);
+    if (PR.syncPage && PR.$(".pv-follow input")?.checked) PR.syncPage(true, current);
   };
 
   function showBar() {
@@ -76,9 +76,10 @@
   window.addEventListener("scroll", PR.throttle(placeBar, 30), { passive: true });
   window.addEventListener("resize", placeBar);
 
-  function blockMenu(id, where) {
+  function blockMenu(id, where, target) {
     const b = PR.blockById[id];
     const items = actionsFor(id).map((a) => ({ label: a.label, icon: a.icon, kbd: a.kbd, fn: a.fn }));
+    items.push(...(PR.mediaExportItems?.(b, document.getElementById("b-" + id), target) || []));
     items.push("-",
       { label: PR.t("复制译文"), icon: "copy", kbd: PR.keyOf("copy"), fn: () => copyBlock(id, "zh") },
       { label: PR.t("复制英文原文"), icon: "copy", fn: () => copyBlock(id, "en") },
@@ -113,7 +114,7 @@
     if (!blk || getSelection().toString() || e.target.closest("textarea")) return;
     e.preventDefault();
     PR.setCurrent(blk.dataset.id, { bar: false });
-    blockMenu(blk.dataset.id, { x: e.clientX, y: e.clientY });
+    blockMenu(blk.dataset.id, { x: e.clientX, y: e.clientY }, e.target);
   });
 
   /* 段落里的按钮：页码、角标、过期提示 */
@@ -228,7 +229,15 @@
     const footnote = e.target.closest("a.footnote-ref");
     if (footnote) { e.preventDefault(); PR.jumpTo(footnote.dataset.footnote, { origin: footnote }); return; }
     const a = e.target.closest("a.cite, a.xref");
-    if (!a) return;
+    if (!a) {
+      const link = e.target.closest('a[href^="#b-"]');
+      const id = link?.getAttribute("href").slice(3);
+      if (id && Object.hasOwn(PR.blockById, id) && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        PR.jumpTo("b-" + id);
+      }
+      return;
+    }
     e.preventDefault();
     PR.hidePopover();
     PR.jumpTo(a.classList.contains("cite") ? "ref-" + a.dataset.ref : "b-" + PR.xindex[a.dataset.kind][a.dataset.key]);
@@ -255,19 +264,25 @@
 
   /* opts：noBack 不记返回点；instant 不要动画；noFlash 不闪 */
   PR.jumpTo = function (domId, opts) {
-    const el = document.getElementById(domId);
+    let el = document.getElementById(domId);
+    if (!el) {
+      PR.finishPaperChunks?.();
+      el = document.getElementById(domId);
+      if (el) PR.fitWide?.(el.closest(".blk") || el);
+    }
     if (!el) return;
     opts = opts || {};
     if (!opts.noBack && PR.rememberSpot) PR.rememberSpot(el, opts.origin);  // 跳得远就记下原处，好回去
     PR.centerOn(el, opts.instant);
     if (!opts.noFlash) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
-    history.replaceState(history.state, "", "#" + domId);
+    history.replaceState(history.state, "", "#" + encodeURIComponent(domId));
   };
 
   /* 当前段的键盘操作 */
   PR.blockAction = function (name) {
-    const ids = PR.$$("#paper > .blk").map((x) => x.dataset.id);
     if (name === "next" || name === "prev") {
+      PR.finishPaperChunks?.();
+      const ids = PR.$$("#paper > .blk").map((x) => x.dataset.id);
       const d = name === "next" ? 1 : -1;
       let i = ids.indexOf(current);
       if (i < 0) i = ids.indexOf(PR.readingBlock()) - (d > 0 ? 1 : 0);

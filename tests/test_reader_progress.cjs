@@ -5,9 +5,9 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 
 /* 版面用 document 坐标的 top / height 表示；视口 800 高，记的是 240（30%）那条线 */
-function reader({ mode = "server", progress = {}, scrollY = 0 } = {}) {
+function reader({ mode = "server", progress = {}, scrollY = 0, chunked = false } = {}) {
   const layout = new Map([["head", { top: 0, height: 200 }]]);
-  const timers = [], toasts = [], scrolls = [], on = new Map(), classes = new Set();
+  const frames = [], timers = [], toasts = [], scrolls = [], on = new Map(), classes = new Set();
   const sandbox = {
     scrollY, innerHeight: 800,
     document: {
@@ -25,6 +25,7 @@ function reader({ mode = "server", progress = {}, scrollY = 0 } = {}) {
     },
     setTimeout: fn => timers.push(fn),
     clearTimeout() {},
+    requestAnimationFrame: fn => frames.push(fn),
   };
   const PR = {
     state: { paper: { blocks: [] }, reader: { progress } },
@@ -32,7 +33,7 @@ function reader({ mode = "server", progress = {}, scrollY = 0 } = {}) {
     plain: s => s, textFor: id => "正文 " + id, readingLine: () => 240,
     throttle: fn => fn,  // 多久记一次由 util.js 的节流管，这里只看记了什么
     readingBlock: () => "head",
-    $: (sel) => (sel === "#paper" ? { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } } : null),
+    $: (sel) => (sel === "#paper" ? { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) }, querySelector: () => chunked ? {} : null } : null),
     blockById: {}, store: { mode },
     commit: op => { PR.committed.push(op); PR.state.reader.progress = { block: op.block, off: op.off, ratio: op.ratio }; },
     committed: [],
@@ -42,7 +43,7 @@ function reader({ mode = "server", progress = {}, scrollY = 0 } = {}) {
   sandbox.PR = sandbox.window.PR = PR;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/reader/progress.js"), "utf8"), sandbox);
   return {
-    PR, sandbox, toasts, scrolls, on, classes,
+    PR, sandbox, toasts, scrolls, on, classes, frames,
     block(id, top, height) { layout.set(id, { top, height }); },
     read(id) { PR.readingBlock = () => id; },
     settle: async (n = 0) => { timers.splice(0, n || timers.length).forEach(fn => fn()); await new Promise(r => setImmediate(r)); },
@@ -198,4 +199,15 @@ test("the offline single-file build still asks before moving", () => {
   assert.equal(r.PR.restoreProgress(), true);
   assert.deepEqual(r.scrolls, [], "导出的单文件版不替人决定");
   assert.deepEqual(r.toasts, [{ text: "上次读到第 3 页", label: "接着读" }]);
+});
+
+test("chunked startup reveals the saved block on the first frame", () => {
+  const r = reader({ chunked: true, progress: { block: "p2", off: 0.32, ratio: 0.33 } });
+  r.block("p2", 1000, 2000);
+  assert.ok(r.PR.restoreProgress());
+  assert.ok(r.classes.has("landing"));
+  r.block("p2", 1200, 2000);
+  r.frames.shift()();
+  assert.deepEqual(r.scrolls, [1400, 1600]);
+  assert.ok(!r.classes.has("landing"));
 });

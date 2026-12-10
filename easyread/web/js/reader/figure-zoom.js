@@ -131,8 +131,8 @@
     dialog.showModal();
     if (image.complete && image.naturalWidth) applyInitialView();
   }
-  function prepare() {
-    document.querySelectorAll(selector).forEach(img => {
+  function prepare(root = document) {
+    root.querySelectorAll(root === document ? selector : ".figure-media img, .orig-page img").forEach(img => {
       img.tabIndex = 0;
       img.setAttribute("role", "button");
       img.setAttribute("aria-label", PR.t("点击放大图片"));
@@ -140,7 +140,8 @@
     });
   }
   PR.on("rendered", prepare);
-  PR.on("block-rendered", prepare);
+  PR.on("block-rendered", () => prepare());
+  PR.on("paper-chunk", prepare);
   document.addEventListener("click", e => {
     const zoomSrcBtn = e.target.closest?.("[data-zoom-src]");
     if (zoomSrcBtn && zoomSrcBtn.dataset && zoomSrcBtn.dataset.zoomSrc) {

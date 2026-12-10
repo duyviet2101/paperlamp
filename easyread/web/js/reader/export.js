@@ -69,16 +69,30 @@
       const stream = await handle.createWritable(); await stream.write(textFallback); await stream.close();
       return true;
     }
-    if (textFallback != null) {
-      const anchor = PR.el("a", { href: URL.createObjectURL(new Blob([textFallback], { type: filters[0]?.mime || "text/plain" })), download: filename });
-      document.body.appendChild(anchor); anchor.click(); anchor.remove();
-      return true;
-    }
-    const bytes = Uint8Array.from(atob(contentBase64), (char) => char.charCodeAt(0));
-    const anchor = PR.el("a", { href: URL.createObjectURL(new Blob([bytes], { type: filters[0]?.mime || "application/octet-stream" })), download: filename });
-    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    const content = textFallback ?? Uint8Array.from(atob(contentBase64), char => char.charCodeAt(0));
+    downloadBlob(filename, new Blob([content], { type: filters[0]?.mime || "application/octet-stream" }));
     return true;
   }
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const anchor = PR.el("a", { href: url, download: filename });
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  PR.saveBlob = async function (filename, blob) {
+    if (typeof window.easyreadDesktop?.saveFile !== "function") {
+      downloadBlob(filename, blob);
+      return true;
+    }
+    const encoded = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    const extension = filename.split(".").pop();
+    return saveBase64(filename, encoded, [{ name: extension.toUpperCase(), extensions: [extension] }]);
+  };
   PR.saveBase64 = saveBase64;
 
   PR.openExport = function () {

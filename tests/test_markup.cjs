@@ -7,9 +7,11 @@ const { test } = require("node:test");
 function markup(realKatex = false) {
   const PR = {
     t: (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => v[k]) : s, esc: text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/common/markup.js"), "utf8"), {
+  const ctx = {
     window: { PR }, URL, katex: realKatex ? require("../easyread/web/vendor/katex/katex.min.js") : { renderToString: tex => '<math>' + PR.esc(tex) + '</math>' },
-  });
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/vendor/markdown-it.js"), "utf8"), ctx);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/common/markup.js"), "utf8"), ctx);
   return PR;
 }
 
@@ -160,9 +162,10 @@ test("headings can precede tables and lists; their text still escapes HTML", () 
 
 test("blank lines between numbered steps do not reset each displayed number to one", () => {
   const html = markup().mdBlocks("1. 准备器件。\n\n2. 输入 $x$。\n\n3. 读取结果。");
-  assert.ok(html.includes('<ol><li>准备器件。</li></ol>'));
-  assert.ok(html.includes('<ol start="2"><li>输入 <math>x</math>。</li></ol>'));
-  assert.ok(html.includes('<ol start="3"><li>读取结果。</li></ol>'));
+  assert.equal((html.match(/<ol>/g) || []).length, 1);
+  assert.equal((html.match(/<li>/g) || []).length, 3);
+  assert.ok(html.includes("输入 <math>x</math>。"));
+  assert.ok(html.includes("读取结果。"));
 });
 
 test("highlightSnippet renders KaTeX math formulas in excerpts while highlighting keywords", () => {
@@ -192,10 +195,229 @@ test("margin cards contain wide display math and lists without overflowing into 
   ].join("\n");
   const html = PR.mdBlocks(body);
   assert.ok(html.includes('<div class="eq"><span class="katex-display">'), "Display math must be wrapped in .eq and .katex-display");
-  assert.ok(html.includes("<ul><li>"), "Bullet list must render inside <ul><li>");
+  assert.ok(html.includes("<ul>\n<li>"), "Bullet list must render inside <ul><li>");
 
   const readerCss = fs.readFileSync(path.join(__dirname, "../easyread/web/css/reader.css"), "utf8");
   assert.match(readerCss, /\.card\s+\.body\s*\{[^}]*overflow-x:\s*auto/, ".card .body must constrain horizontal overflow");
   assert.match(readerCss, /\.card\s+\.body\s+\.eq[^{]*\{[^}]*overflow-x:\s*auto/, ".card .body .eq must scroll horizontally if needed");
   assert.match(readerCss, /\.card\s+\.katex-display\s*>\s*\.katex[^{]*\{[^}]*white-space:\s*normal/, ".card .katex-display > .katex must allow wrapping between top-level .base chunks");
+});
+
+test("equation references with chapter numbers link only to indexed equations", () => {
+  const PR = markup();
+  PR.xindex = { eq: { "5.23": "one", "5.24": "two" } };
+  const keys = text => [...PR.md(text).matchAll(/data-kind="eq" data-key="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(keys("两个耦合微分方程 (5.23) 和 (5.24)"), ["5.23", "5.24"]);
+  assert.deepEqual(keys("公式（5.23）与（5.25），Eqs. (5.24) and (5.23)"), ["5.23", "5.24", "5.23"]);
+  assert.deepEqual(keys("测量值 (5.23)，`方程 (5.24)`"), []);
+});
+
+test("web text renders inline and display math but leaves site text inert", () => {
+  const PR = markup(true);
+  const input = String.raw`Text $x^2$ and $$\frac{1}{2}$$. **literal** ` +
+    '`$code$` [link](https://example.com/) <img src=x>';
+  const html = PR.webMathHtml(input);
+  assert.equal((html.match(/class="katex"/g) || []).length, 2);
+  assert.match(html, /class="katex-display"/);
+  assert.ok(html.includes('**literal** `$code$` [link](https://example.com/) &lt;img src=x&gt;'));
+  assert.ok(!html.includes('<img'));
+  assert.equal(PR.webMathHtml('Prices: $100 to $200.'), 'Prices: $100 to $200.');
+});
+
+test("prices remain literal next to prose, other amounts and numeric formulas", () => {
+  const PR = markup();
+  const prices = "基准价格为 $100（回归截距）。最终价格：-$50、$0 或 $50。";
+  for (const render of [PR.md, PR.titleHtml, PR.plain]) assert.equal(render(prices), prices);
+  assert.equal(PR.md("From $1,000.50 to $2,000, with $2x+1$ or $3$."), "From $1,000.50 to $2,000, with <math>2x+1</math> or <math>3</math>.");
+});
+
+test("author-year citations link by the key of their printed label, whatever the style lists before et al.", () => {
+  const PR = markup();
+  const refs = ["Jimenez-2024", "Chen-Jiang-2025", "Chen-2026a", "Chen-2026b", "DaSilva-2025", "JYW+24", "13", "Smith-2020", "Smith-Lee-2020"].map(id => ({ id }));
+  PR.refById = Object.fromEntries(refs.map(r => [r.id, r]));
+  PR.buildCiteIndex(refs);
+  const cites = (html) => [...html.matchAll(/<a class="cite" data-ref="([^"]+)">([^<]+)<\/a>/g)].map(m => m[1] + ":" + m[2]);
+  // Several citations in one bracket each link; the brackets stay text.
+  const group = PR.md("[[Jimenez et al., 2024](#cite:Jimenez-2024), [Chen 和 Jiang，2025](#cite:chen-jiang-2025)]");
+  assert.deepEqual(cites(group), ["Jimenez-2024:Jimenez et al., 2024", "Chen-Jiang-2025:Chen 和 Jiang，2025"]);
+  assert.ok(group.startsWith("[<a") && group.endsWith("</a>]"));
+  // Year suffixes tell same-author entries apart; case, punctuation and accents do not matter.
+  assert.deepEqual(cites(PR.md("[Chen 等人（2026b）](#cite:Chen-2026b) [Da Silva 等（2025）](#cite:DáSilva-2025)")), ["Chen-2026b:Chen 等人（2026b）", "DaSilva-2025:Da Silva 等（2025）"]);
+  // A style that names three authors still finds the entry by first author and year, but only when one entry fits.
+  assert.deepEqual(cites(PR.md("[Jimenez, Yang, and Wettig 2024](#cite:Jimenez-Yang-Wettig-2024)")), ["Jimenez-2024:Jimenez, Yang, and Wettig 2024"]);
+  assert.equal(PR.md("[Smith, Jones, and Lee 2020](#cite:Smith-Jones-Lee-2020)"), "Smith, Jones, and Lee 2020");
+  assert.deepEqual(cites(PR.md("[JYW+24](#cite:JYW+24)")), ["JYW+24:JYW+24"]);
+  assert.equal(PR.md("[Nobody, 2019](#cite:Nobody-2019)"), "Nobody, 2019");  // not in the list (yet): words only
+  assert.equal(PR.md("[Jimenez et al., 2024](#cite:Jimenez-2024)", { cite: false }), "Jimenez et al., 2024");
+  // Only numbered and alphabetic lists print a label in front of entries.
+  assert.deepEqual(["13", "JYW+24", "Jimenez-2024", "r0a1b2c3d"].map(PR.refLabel), ["[13]", "[JYW+24]", "", ""]);
+});
+
+test("legacy footnote labels link only to an unambiguous note on the same page", () => {
+  const PR = markup(), body = {id: "b", page: 3};
+  const note = {id: "fn3-1", type: "para", page: 3, en: "³We use the term core ..."};
+  PR.blockById = {b: body};
+  PR.buildFootnoteIndex([body, note]);
+  const md = text => PR.md(text, PR.footnoteOptions("b"));
+  for (const text of ["a core³ set", "计算 HHI。$^{3}$随后", "A sentence. $^3$ Next."]) {
+    assert.match(md(text), /data-footnote="b-fn3-1"/);
+  }
+  for (const text of ["$x^3$", "cm³", "a core⁴ set", "code \x60core³\x60"]) assert.doesNotMatch(md(text), /data-footnote/);
+  PR.buildFootnoteIndex([note, {...note, id: "fn3-2"}]);
+  assert.doesNotMatch(md("a core³ set"), /data-footnote/);
+});
+
+test("paper paragraphs preserve nested backticks, indentation and literal code symbols", () => {
+  const code = 'def run():\n    print("```", "`value`", "$HOME", "<script>")\n';
+  const html = markup().md("````python\n" + code + "````\n\nListing 1: Agent loop.");
+  assert.equal((html.match(/<pre><code>/g) || []).length, 1);
+  assert.ok(html.includes('<pre><code>def run():\n    print(&quot;```&quot;, &quot;`value`&quot;, &quot;$HOME&quot;, &quot;&lt;script&gt;&quot;)\n</code></pre>'));
+  assert.ok(html.endsWith("Listing 1: Agent loop."));
+  assert.ok(!html.includes("<math>"));
+  assert.ok(!html.includes("<script>"));
+});
+
+test("links into the paper go where their type and number say, never by guessing from the wording", () => {
+  const PR = markup();
+  PR.xindex = { tab: { 3: "tab3" }, lst: { 3: "p8-4" }, sec: { "C.1": "sC-1" }, eq: { 4: "eq4" }, fig: {}, alg: {} };
+  const kinds = (html) => [...html.matchAll(/data-kind="(\w+)" data-key="([\w.]+)">([^<]+)</g)].map(m => m[1] + ":" + m[2] + ":" + m[3]);
+  const html = PR.md("重复[列表 3](#lst:3)所示，见[表 3](#tab:3)、[附录 C.1](#sec:C.1)、式 [(4)](#eq:4)，[图 9](#fig:9)。");
+  assert.deepEqual(kinds(html), ["lst:3:列表 3", "tab:3:表 3", "sec:C.1:附录 C.1", "eq:4:(4)"]);
+  assert.ok(html.includes("，图 9。"), "a target not in the paper (yet) keeps only its words");
+  assert.ok(!html.includes("(#"));
+  assert.deepEqual(kinds(PR.md("重复列表 3 所示，见表 3 和 Table 3。")), ["tab:3:表 3", "tab:3:Table 3"]);
+  assert.deepEqual(kinds(PR.md("表 3", { xref: false })), []);
+  assert.deepEqual(kinds(PR.md("See Table 3, [Table 3](#lst:3) and `Table 3`")), ["tab:3:Table 3", "lst:3:Table 3"]);
+  assert.equal(PR.md("[表 3](#tab:3)", { xref: false }), "表 3");  // places that must not link (captions in a preview, table cells)
+  assert.equal(PR.md("[Figure 3](#) and [x](#foo:1)"), "Figure 3 and x");  // an uncompleted hint or unknown target is just words
+  assert.ok(PR.md("[docs](https://example.com)").includes('class="external-link"'));  // web links unchanged
+});
+
+test("paper-note block anchors retain their destination alongside rich text citations", () => {
+  const PR = markup();
+  const link = "[来源](#b-p1-1)";
+  assert.equal(PR.md(link), '<a href="#b-p1-1">来源</a>');
+  assert.equal(PR.unlink(link + " [图](#fig:3)"), link + " 图");
+});
+
+test("Unicode citation keys retain surnames and ambiguous or empty keys cannot link", () => {
+  const PR = markup();
+  const refs = ["王-2024", "李-2024", "Garcia-2024", "García-2024", "李"].map(id => ({ id }));
+  refs.push({id: "r00000001", cite_key: "Smith-2024"}, {id: "r00000002", cite_key: "Smith-2024"});
+  PR.buildCiteIndex(refs);
+  assert.match(PR.md("[王](#cite:王-2024)"), /data-ref="王-2024"/);
+  assert.match(PR.md("[李](#cite:李)"), /data-ref="李"/);
+  for (const key of ["赵-2024", "Garcia-2024", "Smith-2024", "Smith-Lee-2024", "", "???"])
+    assert.equal(PR.md("[label](#cite:" + key + ")"), "label");
+});
+
+test("symbol footnote marks link like numbered ones and do not turn into italics", () => {
+  const PR = markup();
+  const blocks = [{ id: "p1", page: 1 }, { id: "fn-star", type: "para", role: "footnote", num: "∗", page: 1 },
+    { id: "fn-dag", type: "para", role: "footnote", num: "†", page: 1 }, { id: "fn1", type: "para", role: "footnote", num: "1", page: 1 }];
+  PR.blockById = Object.fromEntries(blocks.map(b => [b.id, b]));
+  PR.buildFootnoteIndex(blocks);
+  const html = PR.md("Ann Lee[^*], Bo Li[^†] wrote *this* work[^1].", PR.footnoteOptions("p1"));
+  for (const id of ["fn-star", "fn-dag", "fn1"]) assert.ok(html.includes('data-footnote="b-' + id + '"'), id);
+  assert.ok(html.includes("<em>this</em>"));
+  assert.ok(html.includes("<sup>&#42;</sup>"));
+  assert.ok(PR.md("x[^∗]", PR.footnoteOptions("p1")).includes('data-footnote="b-fn-star"'));  // ∗ and * are the same mark
+});
+
+test("paper-note source links preserve block anchors and code stays literal", () => {
+  const PR = markup();
+  assert.equal(PR.md('[来源](#b-p1-1)'), '<a href="#b-p1-1">来源</a>');
+  assert.ok(!PR.md('`[来源](#b-p1-1)`').includes('<a'));
+});
+
+test("links exact alphanumeric labels and unique author-year citations, leaving ambiguity alone", () => {
+  const PR = markup();
+  const refs = [
+    {id: "VSP+17", text: "Ashish Vaswani, Noam Shazeer, et al. Attention is All You Need. 2017."},
+    {id: "2", text: "Jane Smith and John Doe. A study. 2020."},
+    {id: "3", text: "J. Smith, P. Doe. Another study. 2021."},
+    {id: "4", text: "John Smith, R. Roe. A further study. 2021."},
+    {id: "5", text: "Jane Jones, An older study. 2019. Accessed 2021."},
+  ];
+  PR.refById = Object.fromEntries(refs.map(r => [r.id, r]));
+  PR.buildCitationIndex(refs);
+  let html = PR.md("[VSP+17, 2], Vaswani et al., 2017 and Smith (2020); Smith et al., 2021.");
+  assert.equal((html.match(/data-ref="VSP\+17"/g) || []).length, 2);
+  assert.equal((html.match(/data-ref="2"/g) || []).length, 2);
+  assert.ok(html.includes('href="#ref-VSP+17"'));
+  assert.ok(html.includes('Smith et al., 2021'));
+  assert.ok(!html.includes('data-ref="3"'));
+  assert.ok(!html.includes('data-ref="4"'));
+  assert.ok(!PR.md('Jones, 2021').includes('class="cite"'));
+  assert.ok(!PR.md('`Vaswani et al., 2017`').includes('class="cite"'));
+  assert.ok(!PR.md('[feature-2]').includes('class="cite"'));
+});
+
+test("AI chat renders nested lists, horizontal rules, task lists, strikethrough and CJK bold cleanly", () => {
+  const PR = markup();
+  PR.xindex = { sec: { "1": "s1" }, fig: { "1": "fig1" }, tab: { "1": "tab1" }, eq: {}, alg: {}, lst: {} };
+  const sample = String.raw`2. **源任务刷高分不代表真正学会推理（第 [1](#sec:1) 节、[图 1](#fig:1)）**
+   论文用 Qwen3-8B 在 MuSiQue 上训练的对比把这个问题具体化了：
+   - **仅答案监督**：从 $34.2\%$ 升到 **56.2%**，但这是**“重要”**的对比。
+   - **原始学生轨迹监督**：见**（第 1 节）**，~~旧假设~~不再成立。
+   - **公式推导**：$$a = b$$ 收尾。
+
+---
+
+- [x] 已验证项
+- [ ] 待补充项
+
+> 多段引用第一段
+>
+> - 引用中的列表项
+>
+> ` + "```python\n> y = 2\n> ```";
+  const html = PR.mdBlocks(sample);
+  assert.ok(html.includes('<ol start="2">'));
+  assert.ok(html.includes("<ul>"));
+  assert.ok(html.includes("<strong>“重要”</strong>"));
+  assert.ok(html.includes('<strong>（<a class="xref" data-kind="sec" data-key="1">第 1 节</a>）</strong>'));
+  assert.ok(html.includes("<s>旧假设</s>"));
+  assert.ok(html.includes("<hr>"));
+  assert.ok(html.includes('<div class="eq"><math>a = b</math></div>'));
+  assert.ok(html.includes("<pre><code>y = 2\n</code></pre>"));
+  assert.ok(html.includes('class="task-list-item"'));
+  assert.ok(html.includes('disabled checked'));
+  assert.ok(html.includes('data-kind="sec" data-key="1"'));
+  assert.ok(html.includes('data-kind="fig" data-key="1"'));
+  assert.ok(html.includes("<blockquote>"));
+});
+
+test("markdown-it integration preserves HTML/URL XSS protection and fenced code inside lists", () => {
+  const PR = markup();
+  const unsafe = "Text <script>alert(1)</script> and <img src=x onerror=alert(1)> and [bad](<javascript:alert(1)>) and [bad2](javascript:alert(1)).\n\n1. 示例：\n   ```python\n   x = 1\n   ```";
+  const html = PR.mdBlocks(unsafe);
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("<img"));
+  assert.ok(!html.includes('href="javascript:'));
+  assert.ok(!html.includes("<a "));
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(html.includes("<ol>"));
+  assert.ok(html.includes("<pre><code>x = 1\n</code></pre>"));
+});
+
+test("protected markup stays escaped in native link titles and literal inside indented code", () => {
+  const PR = markup();
+  const html = PR.md('[read](https://example.com "code `<svg>` and $x$")');
+  assert.match(html, /title="code `&lt;svg&gt;` and \$x\$"/);
+  assert.doesNotMatch(html, /<math>|<svg>/);
+  assert.match(PR.mdBlocks("Code:\n\n    $x$ and `a`"), /<pre><code>\$x\$ and `a`/);
+  assert.doesNotMatch(PR.md('![remote](https://example.com/a.png "image")'), /<img/);
+});
+
+test("bibliography options link whole URLs and suppress citation and equation links", () => {
+  const PR = markup();
+  PR.refById = { 2: {} };
+  PR.xindex = { eq: { "2.1": "eq1" } };
+  const url = "https://example.com/_journal_/?a=1&b=2";
+  const html = PR.md("**Title** [2], Eq. (2.1). " + url, { cite: false, xref: false, linkify: true });
+  assert.match(html, /^<strong>Title<\/strong> \[2\], Eq\. \(2\.1\)\./);
+  assert.ok(html.includes('href="' + PR.esc(url) + '"'));
+  assert.doesNotMatch(PR.md(url), /<a /);
+  assert.doesNotMatch(PR.mdBlocks(url), /<a /);
 });
