@@ -9,6 +9,7 @@
 """
 import io
 import json
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -155,6 +156,19 @@ class TestV14Features(unittest.TestCase):
         self.assertIn("view-row-narrow", html)
         # Should contain the notes
         self.assertIn("My note", html)
+
+    def test_math_in_export_title_is_preserved_literally(self):
+        ws, _ = self.lib.create_from_pdf(b"%PDF-1.4 export\n%%EOF", "export.pdf")
+        title = r"$\alpha$ & $\frac{1}{2}$ \\"
+        for mobile, field in ((False, "title_zh"), (True, "title_en")):
+            with self.subTest(mobile=mobile):
+                write_json_atomic(ws.paper_path, {"id": ws.id, "meta": {field: title}, "blocks": []})
+                out = export_build.build(ws, out=self.tmp / "title.html", lang="en", mobile=mobile)
+                html = out.read_text(encoding="utf-8")
+                self.assertIn(r"<title>$\alpha$ &amp; $\frac{1}{2}$ \\</title>", html)
+                payload = re.search(r'<script id="pr-data" type="application/json">(.*?)</script>', html)
+                self.assertIsNotNone(payload)
+                self.assertEqual(json.loads(payload.group(1))["paper"]["meta"][field], title)
 
     def test_standalone_export_contains_used_sticker_assets(self):
         ws, _ = self.lib.create_from_pdf(b"%PDF-1.4 export\n%%EOF", "export.pdf")
