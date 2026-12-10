@@ -7,7 +7,7 @@ import threading
 import time
 from uuid import uuid4
 
-from . import chat_models, config, langs, timing, translate, usage
+from . import chat_models, config, langs, sentence_repair, timing, translate, usage
 from .engines import Cancelled, EngineError
 from .i18n import tr
 from .library import Library
@@ -53,7 +53,8 @@ class Jobs:
                 raise
 
     def enqueue(self, ws: Workspace, pages: list[int] | None = None, translate_after: bool = True, scope: str | None = None,
-                read: bool = False, model: str = "", confirmed: bool = False, target: str = "", cap_check: bool = False):
+                read: bool = False, model: str = "", confirmed: bool = False, target: str = "", cap_check: bool = False,
+                *, sentence_pages=()):
         """pages=None：按 scope（all / body / range:A-B / first:N）翻译还没译的页。
         read：只读原文，用模型把页整理成段落、公式、表格，不翻译；之后再翻译时就地补中文。
         model：用“问 AI”名单里的哪个模型（导入时选的）；空着用设置里的翻译引擎。
@@ -66,8 +67,14 @@ class Jobs:
             job.update(type="read" if read and translate_after else "translate" if translate_after else "prepare",
                        state="queued", message=tr("排队中"), pages=pages, scope=scope or "all", translate=translate_after, read=read, model=model or "",
                        confirmed=confirmed is True, target=target, cap_check=cap_check is True,
-                       done=0, total=0, error="", failed={}, updated=now_iso(), usage={})
+                       done=0, total=0, error="", failed={}, boundary_failed=[], sentence_pages=list(sentence_pages),
+                       updated=now_iso(), usage={})
             job.pop("page_cap", None)
+            job.pop("retranslate_revisions", None)
+            if pages and not cap_check:
+                # An explicit request can replace old pages. A restart should skip only new saves.
+                revisions = ws.load("paper").get("translation", {}).get("page_revisions", {})
+                job["retranslate_revisions"] = {str(n): revisions.get(str(n), 0) for n in pages}
         with self.lock:
             ws.update("job", apply)
             self.bulk.put(ws.id)
@@ -188,8 +195,18 @@ class Jobs:
         skip = set(tl.get("done_pages", [])) if read else set(tl.get("done_pages", [])) - set(tl.get("en_pages", []))
         planned = job.get("pages") is not None
         wanted = job["pages"] if planned else translate.scope_pages(ws, job.get("scope")) or all_pages
-        pages = wanted if planned and not job.get("cap_check") else [n for n in wanted if n not in skip]
-        if not pages:
+        if planned and not job.get("cap_check"):
+            before = job.get("retranslate_revisions", {})
+            current = tl.get("page_revisions", {})
+            pages = [n for n in wanted if n not in skip or str(n) not in before or current.get(str(n), 0) <= before[str(n)]]
+        else:
+            pages = [n for n in wanted if n not in skip]
+        sentence_only = set(job.get("sentence_pages", []))
+        pages = [n for n in pages if n not in sentence_only]
+        scope, translating = set(wanted), set(pages)
+        repair = [n for n in tl.get("boundary_pending", []) if n in sentence_only or
+                  (n in scope or n - 1 in scope) and n not in translating and n - 1 not in translating]
+        if not pages and not repair:
             self._write(ws, state="done", message=tr("选定范围已整理完") if read else tr("选定范围已译完"))
             return
 
@@ -216,7 +233,8 @@ class Jobs:
 
         started = time.time()
         try:
-            failed = translate.translate_pages(ws, cfg, pages, cancel, report, meter, read)
+            failed = translate.translate_pages(ws, cfg, pages, cancel, report, meter, read,
+                                               **({"repair_only": repair} if repair else {}))
         finally:  # 取消、出错也把已经花掉的记上
             run = meter.snapshot()
             if getattr(meter, "timing", None):
@@ -225,13 +243,19 @@ class Jobs:
                 ws.update("job", lambda j: j.update(usage=run, usage_total=usage.merge(j.get("usage_total"), run)))
         minutes = max(1, round((time.time() - started) / 60))
         if failed:
-            first = next(iter(failed.values()))
-            self._write(ws, state="partial", failed={str(k): v for k, v in failed.items()}, error=first,
-                        message=(tr("{ok} 页好了，", ok=len(pages) - len(failed)) if len(failed) < len(pages) else "")
-                        + (tr("{n} 页没整理成功", n=len(failed)) if read else tr("{n} 页没译成功", n=len(failed))))
+            boundaries = sorted(n for n, reason in failed.items() if isinstance(reason, sentence_repair.PendingSentence))
+            count = len(failed) - len(boundaries)
+            message = []
+            if count:
+                message.append(tr("{n} 页没整理成功", n=count) if read else tr("{n} 页没译成功", n=count))
+            if boundaries:
+                message.append(tr("{n} 处跨页句待补", n=len(boundaries)))
+            self._write(ws, state="partial", failed={str(k): v for k, v in failed.items()}, boundary_failed=boundaries,
+                        error=next(iter(failed.values())), message=tr("、").join(message))
         else:
-            self._write(ws, state="done", failed={}, error="",
-                        message=tr("原文整理完成（{n} 页，用时约 {m} 分钟）", n=len(pages), m=minutes) if read
+            self._write(ws, state="done", failed={}, boundary_failed=[], error="",
+                        message=tr("跨页句已核对") if repair and not pages else
+                        tr("原文整理完成（{n} 页，用时约 {m} 分钟）", n=len(pages), m=minutes) if read
                         else tr("翻译完成（{n} 页，用时约 {m} 分钟）", n=len(pages), m=minutes))
 
     # ---------- 小任务 ----------

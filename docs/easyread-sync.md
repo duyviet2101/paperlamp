@@ -25,6 +25,7 @@ after this marker; review them, port what is useful, then move the marker.
 | `8ba4d83` | Use a valid `EASYREAD_TARGET` as the default translation language when no target is saved | `feat(config): support EASYREAD_TARGET` |
 | `2891f6b` | Follow system theme changes in desktop tab iframes | `fix(desktop): follow system theme in tab iframes` |
 | `dead9f6`, `1b6e01e` | Queue at least 64 HTTP connections and preserve larger Python defaults | `fix(server): increase HTTP listen backlog` |
+| `172e7bf`, `f8de234`, `c73e761`, `dc49cea`, `4375db0`, `14a7167`, `ad9d175`, `334f8e0` | Cross-page checks and boundary sentence repair. Uses the final save-first flow with review notes for ambiguous structure. Keeps PaperRead's existing figure, reference, listing, and output-limit handling. Skips checks at edges touching MinerU-generated structure. | `fix(translate): cross-page sentence repair` |
 
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 

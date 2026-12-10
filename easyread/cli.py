@@ -26,6 +26,7 @@ from pathlib import Path
 
 from . import config, paperdata, pdfwork
 from .checks import check
+from .i18n import tr
 from .library import Library, migrate_folder
 from .store import read_json, text_hash
 
@@ -117,11 +118,14 @@ def cmd_translate(a):
     from .translate import translate_pages
     cfg = config.load()
     paper = ws.load("paper")
-    done = set(paper.get("translation", {}).get("done_pages", []))
+    tl = paper.get("translation", {})
+    done = set(tl.get("done_pages", [])) - set(tl.get("en_pages", []))
+    pending = tl.get("boundary_pending", []) if not pages else []
     pages = pages or [p["n"] for p in paper["meta"]["pages"] if p["n"] not in done]
-    failed = translate_pages(ws, cfg, pages, threading.Event(), lambda d, t, m: out(f"[{d}/{t}] {m}"))
+    failed = translate_pages(ws, cfg, pages, threading.Event(), lambda d, t, m: out(f"[{d}/{t}] {m}"),
+                             repair_only=pending)
     if failed:
-        out(f"没译成功的页：{sorted(failed)}，原因见 {ws.root / 'job.log'}")
+        out(tr("未完成的页或跨页句：{pages}，原因见 {path}", pages=sorted(failed), path=ws.root / "job.log"))
 
 
 def cmd_status(a):
