@@ -17,6 +17,7 @@ from .bulk import api as bulk_api
 from .research import api as research_api
 from . import research_v2
 from . import planning_store
+from . import sources
 from .log import format_log_english, log, tail
 from .jobs import Jobs
 from .library import Library
@@ -30,6 +31,17 @@ mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("text/javascript", ".js")
 MAX_UPLOAD = 200 * 1024 * 1024
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def _citation_translation_state(paper, job):
+    if job.get("state") in ("queued", "running", "confirm"):
+        return "active" if job.get("type") == "translate" else "busy"
+    pages = (paper.get("meta") or {}).get("pages") or []
+    progress = paper.get("translation") or {}
+    translated = set(progress.get("done_pages", [])) - set(progress.get("en_pages", []))
+    if pages and not progress.get("boundary_pending") and all(page["n"] in translated for page in pages):
+        return "complete"
+    return "queued"
 
 
 def host_name(header: str | None) -> str:
@@ -222,13 +234,29 @@ class Handler(BaseHTTPRequestHandler):
         # A failed first preparation still leaves a library entry. Re-importing
         # that PDF must retry preparation instead of silently skipping it.
         paper = ws.load("paper") or {}
-        active = (ws.load("job") or {}).get("state") in ("queued", "running")
+        job = ws.load("job") or {}
+        active = job.get("state") in ("queued", "running")
         queued = fresh or (not paper.get("meta", {}).get("pages") and not active)
+        translation = None
+        if citation and translate_after:
+            translation = _citation_translation_state(paper, job)
+            queued = translation == "queued"
         if queued:
             if translate_after and not read:
                 langs.remember(ws, target)  # 导入框里选的译文语言
-            self.app.jobs.enqueue(ws, translate_after=translate_after, scope=scope, read=read, model=model)
+            try:
+                self.app.jobs.enqueue(ws, translate_after=translate_after, scope=scope, read=read, model=model)
+            except ValueError:
+                if not translation:
+                    raise
+                # Another request may have queued work since the snapshot above.
+                translation = _citation_translation_state(ws.load("paper") or {}, ws.load("job") or {})
+                if translation == "queued":
+                    raise
+                queued = False
         result = {"id": ws.id, "new": fresh, "queued": queued}
+        if translation:
+            result["translation"] = translation
         if citation:  # imported from a bibliography entry (EasyRead #131)
             from . import citations
             try:
@@ -507,16 +535,31 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": tr("没有这篇论文")})
             action = parts[4]
             if action in ("citation-import", "citation-import-pdf"):  # EasyRead #131
-                q = {k: v[0] for k, v in parse_qs(url.query).items()}
                 if action == "citation-import":
                     body = json.loads(self._body() or b"{}")
-                    data, name, meta = lib.fetch(body.get("ref", ""))
+                    if not isinstance(body, dict):
+                        return self._json(400, {"error": "invalid citation import"})
+                    ref, citation_text = body.get("ref", ""), body.get("citation_text", "")
+                    if not isinstance(ref, str) or not isinstance(citation_text, str):
+                        return self._json(400, {"error": "invalid citation source"})
+                    if ref or not citation_text:
+                        try:
+                            data, name, meta = lib.fetch(ref)
+                        except sources.SourceError:
+                            if not citation_text:
+                                raise
+                            data, name, meta = sources.fetch_cited_text(citation_text)
+                    else:
+                        data, name, meta = sources.fetch_cited_text(citation_text)
+                    translate = body.get("translate") is True
                     ref_id, fingerprint = str(body.get("ref_id", "")), str(body.get("fingerprint", ""))
                 else:
+                    q = {k: v[0] for k, v in parse_qs(url.query).items()}
                     data, name, meta = self._body(), q.get("name", "paper.pdf"), None
+                    translate = q.get("translate") == "1"
                     ref_id, fingerprint = q.get("ref_id", ""), q.get("fingerprint", "")
                 imported, fresh = lib.create_from_pdf(data, name, meta)
-                return self._import_result(imported, fresh, False, None, citation=(ws, ref_id, fingerprint))
+                return self._import_result(imported, fresh, translate, None, citation=(ws, ref_id, fingerprint))
             body = json.loads(self._body() or b"{}")
             if action == "chat" and len(parts) > 5:
                 sub, tid = parts[5], body.get("thread", "")

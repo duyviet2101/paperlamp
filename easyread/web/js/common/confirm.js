@@ -37,7 +37,7 @@
         (o.body ? '<div class="cf-body">' + PR.esc(o.body) + "</div>" : "") +
         (withInput ? '<input class="input cf-input" maxlength="' + (o.max || 60) + '" placeholder="' + PR.esc(o.placeholder || "") + '">' : "") +
         '<div class="cf-acts"><button class="btn sm" data-cf="no">' + PR.t("取消") + '</button>' +
-        (o.alt && !withInput ? '<button class="btn sm line" data-cf="alt">' + PR.esc(o.alt) + "</button>" : "") + '<button class="btn sm ' + (o.danger ? "danger-fill" : "accent") + '" data-cf="ok">' + PR.esc(o.ok || PR.t("确定")) + "</button></div>");
+        (o.alt && !withInput ? '<button class="btn sm line" data-cf="alt"' + (o.altDisabled ? ' disabled title="' + PR.esc(o.altDisabled) + '"' : "") + '>' + PR.esc(o.alt) + "</button>" : "") + '<button class="btn sm ' + (o.danger ? "danger-fill" : "accent") + '" data-cf="ok">' + PR.esc(o.ok || PR.t("确定")) + "</button></div>");
       document.body.appendChild(box);
       const inp = box.querySelector(".cf-input");
       if (inp) inp.value = o.value || "";
@@ -46,7 +46,10 @@
       const result = (ok) => (withInput ? (ok ? inp.value.trim() || null : null) : ok);
       const onKey = (e) => {
         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(result(false)); }
-        else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(result(true)); }
+        else if (e.key === "Enter" && !e.isComposing) {
+          if (box.contains(e.target) && e.target.matches?.("button[data-cf]")) return;
+          e.preventDefault(); e.stopPropagation(); close(result(true));
+        }
       };
       const onDown = (e) => { if (!box.contains(e.target)) close(result(false)); };
       box.addEventListener("click", (e) => { const b = e.target.closest("[data-cf]"); if (b) close(b.dataset.cf === "alt" ? "alt" : result(b.dataset.cf === "ok")); });
@@ -60,4 +63,17 @@
 
   PR.confirm = (o) => open(o, false);
   PR.promptText = (o) => open(o, true);
+
+  PR.confirmMineruCloudUpload = async function (enabled = PR.lib?.mineruCloud) {
+    if (!enabled || PR.ls.get("easyread-mineru-cloud-ack", false) === true) return true;
+    const ok = await PR.confirm({
+      title: PR.t("雲端解析模式提醒"),
+      body: PR.t("您目前使用的是雲端解析模式，檔案將傳送至外部伺服器處理，請確認檔案不包含機密或敏感個資。"),
+      ok: PR.t("我已確認，繼續上傳"),
+      center: true,
+    });
+    if (!ok) return false;
+    PR.ls.set("easyread-mineru-cloud-ack", true);
+    return true;
+  };
 })(window.PR);

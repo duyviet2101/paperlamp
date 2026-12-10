@@ -21,6 +21,19 @@ class CitationGraphTest(unittest.TestCase):
         folder.mkdir(exist_ok=True)
         (folder / "paper.json").write_text(json.dumps({"meta": {"title_en": title, **meta}, "references": list(refs)}))
 
+    def test_bibliography_url_prefers_pdf_and_leaves_ambiguous_urls_unset(self):
+        pdf = "https://example.org/conference/Study(2017).pdf"
+        landing = "https://example.net/study"
+        self.paper("source", "Source", [
+            {"id": "1", "text": f"A paper. [{pdf}]({pdf}). See also {landing}."},
+            {"id": "2", "text": f"A paper ({landing})."},
+            {"id": "3", "text": f"Compare {pdf} and https://example.com/other.pdf."},
+        ])
+        direct, page, ambiguous = graph_for(self.lib, "source")["references"]
+        self.assertEqual(direct["source_url"], pdf)
+        self.assertEqual(page["source_url"], landing)
+        self.assertNotIn("source_url", ambiguous)
+
     def test_manual_link_survives_disambiguated_printed_key(self):
         self.paper("source", "Source", [
             {"id": "r11111111", "cite_key": "Lee-2024", "text": "First reference"},

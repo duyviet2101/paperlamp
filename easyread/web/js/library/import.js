@@ -110,19 +110,6 @@
   PR.$("#importBtn").onclick = () => PR.openImport();
   PR.$("#fileInput").addEventListener("change", (e) => { importFiles(Array.from(e.target.files)); e.target.value = ""; });
 
-  PR.confirmMineruCloudUpload = async function () {
-    if (!(L && L.mineruCloud) || PR.ls.get("easyread-mineru-cloud-ack", false) === true) return true;
-    const ok = await PR.confirm({
-      title: PR.t("雲端解析模式提醒"),
-      body: PR.t("您目前使用的是雲端解析模式，檔案將傳送至外部伺服器處理，請確認檔案不包含機密或敏感個資。"),
-      ok: PR.t("我已確認，繼續上傳"),
-      center: true,
-    });
-    if (!ok) return false;
-    PR.ls.set("easyread-mineru-cloud-ack", true);
-    return true;
-  };
-
   async function importFiles(files) {
     const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
     if (!pdfs.length) return PR.toast(PR.t("只支持 PDF 文件"));
