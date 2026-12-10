@@ -57,7 +57,7 @@
   function tokenHtml(t, block, opts) {
     if (opts?.inLink && (t.footnote != null || t.link)) return PR.esc(t.text ?? t.raw);
     if (t.footnote != null) return footnoteAnchor(t.footnote, opts || {});
-    if (t.link && /^#b-[\w-]+$/.test(t.link)) return '<a href="' + PR.esc(t.link) + '">' + PR.esc(t.text) + '</a>';
+    if (t.link && /^#b-[\w-]+$/.test(t.link)) return opts?.sources ? PR.esc(t.text) : '<a href="' + PR.esc(t.link) + '">' + PR.esc(t.text) + '</a>';
     if (t.link && t.link.startsWith("#")) {
       opts = opts || {};
       if (t.link.startsWith("#cite:")) {
@@ -322,7 +322,14 @@
 
   function renderPlainSegment(chunk, opts) {
     if (!chunk) return "";
-    let s = blockLabel(PR.esc(chunk));
+    let s = PR.esc(chunk);
+    if (opts.sources) {
+      return s.replace(/\[(\d+)\]/g, (label, number) => {
+        const source = opts.sources[Number(number) - 1];
+        return source ? PR.passageLink(source, label) : label;
+      });
+    }
+    s = blockLabel(s);
     if (opts.xref !== false) s = legacyXrefs(s);
     if (opts.cite !== false) s = citeLinks(s);
     return s;
@@ -507,12 +514,24 @@
     const src = String(text || "").trim();
     if (!src) return "";
     const saved = tokens(src, true);
-    maskFootnotes(saved);
+    if (!opts.sources) maskFootnotes(saved);
     const md = markdown();
     return md
       ? md.set({ linkify: false }).render(prepareBlockMarkdown(saved), { saved, opts })
       : saved.text.split(saved.blocks).map((part, i) => (i % 2 ? tokenHtml(saved.values[part], true, opts) :
           part.split(/\n\s*\n/).map((p) => (p.trim() ? "<p>" + restore(fallbackInline(p.trim(), opts), saved, opts) + "</p>" : "")).join(""))).join("");
+  };
+
+  PR.passageLink = function (source, label) {
+    const fragment = "#b-" + encodeURIComponent(source.anchor);
+    const local = PR.pid === source.paper && PR.canChat?.();
+    const href = local ? fragment : "/read/" + encodeURIComponent(source.paper) + fragment;
+    const target = !local && !window.easyreadDesktop ? ' target="_blank" rel="noopener"' : "";
+    return '<a href="' + PR.esc(href) + '"' + target + ">" + PR.esc(label) + "</a>";
+  };
+
+  PR.citedMarkdown = function (text, sources) {
+    return PR.mdBlocks(text, { cite: false, xref: false, sources: PR.canChat && !PR.canChat() ? [] : sources });
   };
 
   /* 去掉标记的纯文字，给目录、列表摘要用 */

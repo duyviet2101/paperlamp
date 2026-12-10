@@ -23,7 +23,7 @@ async function reader(threads = [], options = {}) {
       nodes.set("#chatList", { scrollHeight: 100, scrollTop: 0, clientHeight: 100 });
       const button = (html.match(/<button class="ch-pill[^>]*data-c="style"[^>]*>/) || [""])[0];
       nodes.set("#chatAnswerStyle", {
-        value: /aria-pressed="true"/.test(button) ? "ste100" : "standard",
+        value: (button.match(/data-style="([^"]+)"/) || [])[1],
         disabled: / disabled/.test(button), focus() { focused.push("style"); },
       });
       nodes.set("#chatStyleHelp", { hidden: /aria-labelledby="chatStyleHelpTitle" hidden/.test(html), focus() { focused.push("help"); } });
@@ -40,7 +40,7 @@ async function reader(threads = [], options = {}) {
     state: {}, store: { mode: "server" }, pid: "test", token: "test-token", side: null,
     $: selector => nodes.get(selector) || null,
     on(name, fn) { events.set(name, fn); }, openSide(side) { this.side = side; }, readingBlock: () => null, blockById: {}, myNotes: () => [],
-    api: async () => ({ threads: structuredClone(threads), models: [{ id: "m", label: "Model" }, { id: "m2", label: "Other model" }], default: "m" }),
+    api: async () => ({ threads: structuredClone(threads), models: [{ id: "m", label: "Model" }, { id: "m2", label: "Other model" }], default: "m", answer_prompts: options.templates }),
     confirm: async opts => { confirmations.push(opts); return true; },
     nowIso: () => "2026-01-01T00:00:00Z", shortTime: () => "today", autosize() {}, imageUrl: name => "/p/test/" + name,
     esc: text => String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), errorText: error => String(error?.message || error), icon: () => "", logo: () => "", md: text => text, mdBlocks: text => text,
@@ -52,6 +52,13 @@ async function reader(threads = [], options = {}) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/common/markup.js"), "utf8"), ctx);
   }
   vm.runInNewContext(source("chat-effort"), { window: { PR } });
+  vm.runInNewContext(source("chat-answer-styles"), { window: { PR } });
+  PR.chatSources = {
+    scopeName: scope => scope ? scope.papers.join(", ") : "Current paper",
+    open: (_, change) => change(options.scope),
+    body: message => PR.mdBlocks(message.content),
+    references: () => "",
+  };
   vm.runInNewContext(source("chat-images") + "\n" + source("chat-documents") + "\n" + source("chat"), {
     window: { PR, addEventListener() {} },
     document: { addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); } },
@@ -75,7 +82,7 @@ async function reader(threads = [], options = {}) {
     },
   });
   const dispatch = async (name, target, extra = {}) => { for (const fn of listeners.get(name) || []) await fn({ target, ...extra }); };
-  const action = (name, card, row) => ({ dataset: { c: name, m: name === "model" ? "m2" : undefined }, closest: selector => {
+  const action = (name, card, row, props) => ({ dataset: { c: name, m: name === "model" ? "m2" : undefined, ...props }, closest: selector => {
     if (selector === "#chatpanel") return panel;
     if (selector === "#chatStyleHelpButton" && name === "style-help") return nodes.get("#chatStyleHelpButton");
     if (selector === "#chatStyleHelp" && name === "style-help-close") return nodes.get("#chatStyleHelp");
@@ -85,7 +92,7 @@ async function reader(threads = [], options = {}) {
     return null;
   } });
   let actionTarget;
-  const click = (name, card, row) => { actionTarget = action(name, card, row); return dispatch("click", actionTarget); };
+  const click = (name, card, row, props) => { actionTarget = action(name, card, row, props); return dispatch("click", actionTarget); };
   const selectThread = id => {
     const row = { dataset: { t: id } };
     return dispatch("click", { closest: selector => selector.includes(".ch-thread[data-t]") ? row : selector === "#chatpanel" ? panel : null });
@@ -94,7 +101,10 @@ async function reader(threads = [], options = {}) {
   await settled();
   const setStyle = async value => {
     const select = nodes.get("#chatAnswerStyle");
-    if (!select.disabled && select.value !== value) await click("style");
+    if (!select.disabled && select.value !== value) {
+      await click("style");
+      await click("style-pick", null, null, { s: value });
+    }
   };
   return { PR, panel, nodes, requests, copied, confirmations, focused, dispatch, click, selectThread, setStyle,
     finishImages: () => pendingReads.splice(0).forEach(done => done()),
@@ -118,7 +128,7 @@ test("STE selection reaches the request, stays fixed during streaming, and copie
   assert.equal(r.nodes.get("#chatAnswerStyle").value, "ste100");
   assert.equal(r.nodes.get("#chatAnswerStyle").disabled, false);
   assert.ok(r.panel.innerHTML.includes('class="cm-style">简明回答</span>'));
-  assert.ok(r.panel.innerHTML.includes('class="ch-pill on"'));
+  assert.ok(r.panel.innerHTML.includes('class="ch-pill ch-style on"'));
   assert.ok(!r.panel.innerHTML.includes("英文在前"));
   assert.ok(r.panel.innerHTML.includes(answer));
   await r.click("copy", { dataset: { id: "answer" } });
@@ -141,11 +151,11 @@ test("each saved conversation restores its mode; legacy and new conversations st
   assert.equal(r.nodes.get("#chatAnswerStyle").value, "standard");
 });
 
-test("both answer modes reach the request and old deep-reading threads open in standard mode", async () => {
+test("all built-in templates reach the request and old deep-reading threads restore their template", async () => {
   const r = await reader([{ id: "xray", title: "Deep reading", answer_style: "xray", messages: [] }]);
   await r.selectThread("xray");
-  assert.equal(r.nodes.get("#chatAnswerStyle").value, "standard");
-  for (const style of ["standard", "ste100"]) {
+  assert.equal(r.nodes.get("#chatAnswerStyle").value, "xray");
+  for (const style of ["xray", "standard", "ste100"]) {
     await r.setStyle(style);
     r.nodes.get("#chatInput").value = "Explain the evidence";
     const sending = r.click("send"); await settled();
@@ -161,8 +171,25 @@ test("answer mode toggle preserves an unsent draft", async () => {
   r.nodes.get("#chatInput").value = "My unsent question";
   await r.setStyle("ste100");
   assert.equal(r.nodes.get("#chatInput").value, "My unsent question");
-  assert.match(r.panel.innerHTML, /data-c="style"[^>]*aria-pressed="true"/);
+  assert.match(r.panel.innerHTML, /data-c="style"[^>]*data-style="ste100"/);
   assert.equal(r.requests.length, 0);
+});
+
+test("personal template and paper scope reach the reader request", async () => {
+  const r = await reader([], {
+    templates: { templates: [{ id: "custom-methods", name: "Methods", prompt: "Discuss conditions" }], default: "standard" },
+    scope: { papers: ["other-paper"] },
+  });
+  await r.setStyle("custom-methods");
+  await r.click("scope");
+  r.nodes.get("#chatInput").value = "Compare the conditions";
+  const sending = r.click("send");
+  await settled();
+  assert.equal(r.requests[0].answer_style, "custom-methods");
+  assert.deepEqual(r.requests[0].library_scope, { papers: ["other-paper"] });
+  assert.equal(r.requests[0].context_scope, "paper");
+  r.finish();
+  await sending;
 });
 
 test("saved formulas render in answers, questions and thread titles without rewriting copy content", async () => {

@@ -17,9 +17,9 @@
 
   function leafRow(i, d) {
     const t = PR.titles(i);
-    const tip = PR.titleText ? PR.titleText(t.main) : t.main;
+    const tip = !i.display_title && PR.titleText ? PR.titleText(t.main) : t.main;
     return '<div class="srow tree leaf' + (L.selected === i.id ? " sel" : "") + '" data-leaf="' + i.id + '" draggable="true"' + lvl(d) + ' title="' + PR.esc(tip) + '">' + PR.foldSlot(false) + PR.icon("page", "sm") +
-      '<span class="t">' + (PR.titleHtml ? PR.titleHtml(t.short) : PR.esc(t.short)) + "</span>" + more + "</div>";
+      '<span class="t">' + (!i.display_title && PR.titleHtml ? PR.titleHtml(t.short) : PR.esc(t.short)) + "</span>" + more + "</div>";
   }
   const moreRow = (c, n, d) => '<div class="srow tree show-all" data-all-in="' + PR.esc(c) + '"' + lvl(d) + ">" + PR.foldSlot(false) + '<span class="t">' + PR.t("还有 {n} 篇", { n }) + "</span></div>";
 

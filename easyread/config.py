@@ -9,6 +9,7 @@ import copy
 import os
 import shutil
 from pathlib import Path
+from threading import RLock
 
 from . import langs
 from .chat_models import DEFAULT_CHAT
@@ -53,6 +54,7 @@ DEFAULTS = {
     "mineru": {"enabled": False, "mode": "cloud", "token": "", "base_url": "", "model_version": "vlm", "timeout": 300},
     # 阅读页右侧“问 AI”的模型名单和默认模型，见 chat_models.py
     "chat": copy.deepcopy(DEFAULT_CHAT),
+    "answer_prompts": {"templates": [], "default": "standard"},
 }
 
 def _merge(base: dict, over: dict) -> dict:
@@ -138,10 +140,14 @@ def temp_library() -> bool:
     return bool(os.environ.get("EASYREAD_LIBRARY") or os.environ.get("COREAD_LIBRARY"))
 
 
+write_lock = RLock()
+
+
 def save(patch: dict) -> dict:
-    cfg = _merge(_merge(DEFAULTS, _saved()), patch)
-    write_json_atomic(CONFIG_PATH, cfg)
-    return load()
+    with write_lock:
+        cfg = _merge(_merge(DEFAULTS, _saved()), patch)
+        write_json_atomic(CONFIG_PATH, cfg)
+        return load()
 
 
 def with_key(o: dict) -> dict:

@@ -95,9 +95,10 @@
   /* ---------- 添加 / 修改的表单 ---------- */
   function formHtml(s) {
     const f = s.form;
+    const codexVersion = s.found?.codex?.version?.replace(/^codex-cli\s+/i, "");
     const card = (k, title) => '<button data-cmk="' + k + '" class="' + (f.kind === k ? "on" : "") + '"><b>' + title + "</b></button>";
     let h = '<div class="mc-form"><h4 class="set-h">' + (s.editing === "new" ? PR.t("添加模型") : PR.t("修改")) + "</h4>" +
-      '<div class="engine-cards small">' + card("claude", "Claude Code") + card("codex", "Codex CLI") + card("antigravity", "Antigravity CLI") + card("api", PR.t("API 接口")) + "</div>";
+      '<div class="engine-cards small">' + card("claude", "Claude Code") + card("codex", "Codex CLI" + (codexVersion ? " · " + PR.esc(codexVersion) : "")) + card("antigravity", "Antigravity CLI") + card("api", PR.t("API 接口")) + "</div>";
     if (f.kind === "claude" || f.kind === "codex" || f.kind === "antigravity") {
       const found = (s.found || {})[f.kind];
       h += '<label class="field"><span>' + PR.t("模型") + "</span>" + PR.cliModelSelect(s, f.kind, f.model, 'id="cmModel"') + "</label>" +

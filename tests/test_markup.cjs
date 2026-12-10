@@ -50,6 +50,20 @@ test("footnotes and same-number references have separate destinations", () => {
   assert.equal(PR.md("[^13]", PR.footnoteOptions("p2")), "<sup>13</sup>");
 });
 
+test("library citations link to the exact paper and block, including on follow-ups", () => {
+  const PR = markup();
+  PR.pid = "current-paper";
+  PR.canChat = () => true;
+  PR.refById = {1: {}, 2: {}};
+  const sources = [{paper: "current-paper", anchor: "p2-1"}, {paper: "other-paper", anchor: "p4-2"}];
+  const html = PR.citedMarkdown("Compare **[1]** and [2]. Code: `[2]`. Unknown: [3].", sources);
+  assert.match(html, /<strong><a href="#b-p2-1">\[1\]<\/a><\/strong>/);
+  assert.match(html, /<a href="\/read\/other-paper#b-p4-2" target="_blank" rel="noopener">\[2\]<\/a>/);
+  assert.match(html, /<code>\[2\]<\/code>/);
+  assert.ok(html.includes("Unknown: [3]") && !html.includes("data-ref"));
+  assert.match(PR.citedMarkdown("Next turn [1].", sources.slice(1)), /href="\/read\/other-paper#b-p4-2"/);
+});
+
 test("titles preserve literal punctuation, links and code while rendering only math", () => {
   const PR = markup(true);
   const literal = 'A * B * C **D** [Benchmark](https://example.com) `$x$`';
