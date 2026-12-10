@@ -1,8 +1,9 @@
-"""Local patch helper: list Chinese interface strings that still have no English.
+"""Local patch helper: list missing English and Vietnamese interface translations.
 
 The upstream checker (scripts/i18n_check.py) skips easyread/research/, web/src/, and lines marked
 i18n-ok / i18n-dom, so new upstream features can leak Chinese into the English UI. Run this after
-pulling upstream; add any real UI strings it prints to easyread/web/i18n/en.json.
+pulling upstream; add any real UI strings it prints to easyread/web/i18n/en.json and
+add translations for new English keys to vi.json.
 
     .venv/bin/python scripts/local_i18n_scan.py          # exit 1 when something is missing
 """
@@ -69,8 +70,14 @@ def main() -> int:
                 add(ic._unquote(m[1]), f"{path.relative_to(ROOT)}:{no}")
     for seg, where in missing.items():
         print(f"{where}: {seg[:120]}")
+    vi_path = ic.EN.with_name("vi.json")
+    vi = json.loads(vi_path.read_text(encoding="utf-8")) if vi_path.exists() else {}
+    missing_vi = [key for key in EN if not vi.get(key)]
+    for key in missing_vi:
+        print(f"Missing Vietnamese: {key}")
     print(f"{len(missing)} Chinese interface strings without English", file=sys.stderr)
-    return 1 if missing else 0
+    print(f"{len(missing_vi)} English entries without Vietnamese", file=sys.stderr)
+    return 1 if missing or missing_vi else 0
 
 
 if __name__ == "__main__":

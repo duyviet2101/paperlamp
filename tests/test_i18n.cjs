@@ -1,0 +1,57 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { test } = require("node:test");
+const { runInNewContext } = require("node:vm");
+
+const web = join(__dirname, "../easyread/web");
+const en = require("../easyread/web/i18n/en.json");
+const vi = require("../easyread/web/i18n/vi.json");
+
+test("Vietnamese localizes the title and new DOM text, and the language button cycles", async () => {
+  for (const [lang, label, next, tooltip] of [
+    ["zh-TW", "EN", "en", "切换到英文界面"],
+    ["zh-CN", "EN", "en", "切换到英文界面"],
+    ["en", "VI", "vi", "Switch to Vietnamese interface"],
+    ["vi", "繁中", "zh-TW", "Chuyển sang giao diện tiếng Trung phồn thể"],
+  ]) {
+    const btn = {};
+    const requests = [];
+    const location = { protocol: "http:", href: "http://localhost/#test", replace() {} };
+    const node = { nodeType: 3, nodeValue: " 设置 " };
+    const messages = lang === "vi" ? { ...en, ...vi, "文獻庫 | PaperRead": "Thư viện | PaperRead" } : en;
+    const document = {
+      title: "文獻庫 | PaperRead",
+      documentElement: { lang, dataset: {} },
+      body: { nodeType: 1, querySelectorAll: () => [], getAttribute: () => null },
+      createTreeWalker: () => ({ nextNode: () => null }),
+      getElementById: id => id === "pr-i18n" ? { textContent: JSON.stringify(messages) } : null,
+      addEventListener() {},
+    };
+    let observe;
+    class MutationObserver {
+      constructor(callback) { observe = callback; }
+      observe() {}
+    }
+    const PR = { $: () => btn, api: async (url, options) => requests.push([url, options.body.ui.lang]) };
+    const context = { window: { PR, location, MutationObserver, addEventListener() {} }, document, location, MutationObserver,
+      Node: { TEXT_NODE: 3, ELEMENT_NODE: 1 }, NodeFilter: { SHOW_TEXT: 4 } };
+    for (const file of ["i18n.js", "lang-toggle.js"]) {
+      runInNewContext(readFileSync(join(web, "js/common", file), "utf8"), context);
+    }
+    assert.equal(btn.textContent, label);
+    assert.equal(btn.title, tooltip);
+    await btn.onclick();
+    assert.deepEqual(requests, [["/api/prefs", next]]);
+    if (lang === "vi") {
+      assert.equal(PR.lang, "vi");
+      assert.equal(PR.latin, true);
+      assert.equal(document.title, "Thư viện | PaperLamp");
+      observe([{ type: "childList", addedNodes: [node] }]);
+      assert.equal(node.nodeValue, " Cài đặt ");
+      runInNewContext(readFileSync(join(web, "js/common/util.js"), "utf8"), context);
+      assert.equal(PR.formatJobMessage("Translating pages 1–2, 4"), "Đang dịch trang 1–2, 4");
+      assert.equal(PR.formatJobMessage("Đang xử lý bản gốc Trang 3"), "Đang xử lý bản gốc trang 3");
+    }
+  }
+});

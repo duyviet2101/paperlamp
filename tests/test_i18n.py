@@ -1,13 +1,14 @@
 """界面语言：系统语言判断、tr 填占位符、页面注入词典，以及所有界面文字都有英文。  python -m unittest tests.test_i18n"""
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from easyread import i18n
+from easyread import i18n, langs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,6 +32,25 @@ class I18nTest(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=True):
             self.assertEqual(i18n.system_lang(), "en")
 
+    def test_system_lang_detects_vietnamese(self):
+        import ctypes
+
+        self.assertEqual(i18n._locale("vi-VN"), "vi")
+        with mock.patch.dict(os.environ, {"LANG": "vi_VN.UTF-8"}, clear=True):
+            self.assertEqual(i18n.system_lang(), "vi")
+        i18n.system_lang.cache_clear()
+        with (mock.patch.dict(os.environ, {}, clear=True),
+              mock.patch.object(sys, "platform", "darwin"),
+              mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout='(\n    "vi-VN",\n    "en-US"\n)'))):
+            self.assertEqual(i18n.system_lang(), "vi")
+        i18n.system_lang.cache_clear()
+        windll = mock.Mock()
+        windll.kernel32.GetUserDefaultUILanguage.return_value = 0x042A
+        with (mock.patch.dict(os.environ, {}, clear=True),
+              mock.patch.object(sys, "platform", "win32"),
+              mock.patch.object(ctypes, "windll", windll, create=True)):
+            self.assertEqual(i18n.system_lang(), "vi")
+
     def test_choice_overrides_system(self):
         with mock.patch.object(i18n, "system_lang", lambda: "zh"), mock.patch.object(i18n, "choice", lambda: "en"):
             self.assertEqual(i18n.lang(), "en")
@@ -45,6 +65,27 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(i18n.tr("词典里没有"), "词典里没有")
             with mock.patch.object(i18n, "lang", lambda: "zh"):
                 self.assertEqual(i18n.tr("已导入 {n} 篇", n=3), "已导入 3 篇")
+
+    def test_vietnamese_tr_and_fallback(self):
+        with mock.patch.dict(os.environ, {"EASYREAD_LANG": "vi"}):
+            self.assertTrue(i18n.latin())
+            self.assertEqual(i18n.tr("设置"), "Cài đặt")
+            with mock.patch.object(i18n, "vi_dict", return_value={}):
+                self.assertEqual(i18n.tr("设置"), "Settings")
+                self.assertEqual(i18n.tr("词典里没有"), "词典里没有")
+
+    def test_vietnamese_ai_output_language(self):
+        from easyread.research import deep_analysis
+
+        with mock.patch.dict(os.environ, {"EASYREAD_LANG": "vi"}):
+            self.assertEqual(langs.output_lang({}), "vi")
+            self.assertEqual(langs.reply_lang({}), langs.prompt_name("vi"))
+            self.assertIn("Vietnamese", langs.output_name("vi"))
+            footer = langs.language_footer({})
+            self.assertIn("Vietnamese", footer)
+            self.assertIn("Do not output Chinese", footer)
+            self.assertIn("Tiếng Việt", deep_analysis.build_audit_prompt({}))
+            self.assertEqual(langs.output_lang({"target": "ja"}), "ja")
 
     def test_parse_json_reports_model_output_without_json(self):
         from easyread.engines import EngineError, parse_json
@@ -75,6 +116,24 @@ class I18nTest(unittest.TestCase):
         self.assertIn('<html lang="en"', out)
         self.assertIn('id="pr-i18n"', out)
         self.assertNotIn("Settings</script>", out)  # 词典里的 < 要转义，不能提前结束 script
+
+    def test_inject_vietnamese_and_english_fallback(self):
+        page = '<html lang="zh-CN"><head><title>EasyRead</title></head>'
+        with mock.patch.object(i18n, "vi_dict", return_value={"设置": "Cài đặt"}):
+            out = i18n.inject(page, "vi")
+        self.assertIn('<html lang="vi"', out)
+        payload = json.loads(out.split('<script id="pr-i18n" type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(payload["设置"], "Cài đặt")
+        self.assertEqual(payload["文献库"], "Library")
+
+        with mock.patch.dict(os.environ, {"EASYREAD_SYSTEM_LANG": "vi-VN"}):
+            self.assertIn('<html lang="vi" data-lang-choice="auto"', i18n.inject(page, "auto"))
+
+    def test_vietnamese_export_uses_requested_locale(self):
+        from easyread.build import _prerender_paper
+
+        with mock.patch.dict(os.environ, {"EASYREAD_LANG": "en"}):
+            self.assertIn('class="title-text">Bài báo</span>', _prerender_paper({}, {}, {}, lang="vi"))
 
     def test_traditional_html_conversion_skips_scripts_and_converts_labels(self):
         page = ('<html lang="zh-CN"><head><title>设置</title></head><body>'
@@ -128,8 +187,21 @@ class ReleaseI18nTest(unittest.TestCase):
         keys = [key for key, _ in pairs]
         self.assertEqual(len(keys), len(set(keys)))
 
+    def test_vietnamese_dictionary_matches_english(self):
+        from collections import Counter
+
+        en = json.loads(i18n.EN_PATH.read_text(encoding="utf-8"))
+        vi = json.loads(i18n.VI_PATH.read_text(encoding="utf-8"), object_pairs_hook=list)
+        keys = [key for key, _ in vi]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(keys, list(en))
+        placeholders = re.compile(r"\{\w+\}")
+        for key, value in vi:
+            with self.subTest(key=key):
+                self.assertTrue(value.strip())
+                self.assertEqual(Counter(placeholders.findall(value)), Counter(placeholders.findall(en[key])))
+
     def test_new_feature_translations_preserve_named_parameters(self):
-        import re
         en = json.loads((ROOT / "easyread/web/i18n/en.json").read_text(encoding="utf-8"))
         sources = ["common/page-cap.js", "library/cite-export.js", "common/cite.js",
                    "common/library-nav.js", "library/import.js", "library/detail.js"]

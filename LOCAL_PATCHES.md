@@ -70,6 +70,13 @@ A tag `local-backup-<time>` marks the state before each update, and `git merge -
    The backend's "PaperRead 已啟動" launch line, the `paperread`/`easyread` link schemes and the icon are unchanged.
    `local-update.sh` installs `/Applications/PaperLamp.app` and moves an old `/Applications/PaperRead.app` to Trash.
    Tests: `tests/test_updates.py` (PaperLampRepoTest), the cloud-folder tests.
+12. **Vietnamese interface (vi)**: automatic locale detection, Vietnamese AI replies for untranslated papers,
+   and localized online and offline interfaces. Backend: `easyread/{i18n,langs,translate,build,server}.py` and
+   `easyread/research/deep_analysis.py`. Frontend: `web/i18n/{en,vi}.json`, `web/css/{base,reading-language}.css`,
+   `web/js/common/{i18n,lang-toggle,research-task-monitor,settings-tabs,usage,util}.js`,
+   `web/js/library/import.js`, `web/js/reader/{notespanel,panels}.js`, and `web/js/research/workspace.js`.
+   Tests: `tests/test_i18n.py` and `tests/test_i18n.cjs`. After each upstream merge, add Vietnamese translations
+   for new keys. `scripts/local_i18n_scan.py` reports missing entries.
 
 ## Receiving updates from both repositories
 
