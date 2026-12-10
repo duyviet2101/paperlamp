@@ -10,6 +10,7 @@ import os
 import shutil
 from pathlib import Path
 
+from . import langs
 from .chat_models import DEFAULT_CHAT
 from .presets import PRESET_GROUPS, PRESETS  # noqa: F401
 from .store import read_json, write_json_atomic
@@ -34,7 +35,7 @@ DEFAULTS = {
     "engine": "claude",          # claude | codex（本机 CLI 无头）| openai（任意 OpenAI 兼容接口）| none
     "auto_translate": True,      # 导入后自动开始翻译
     "translation_extra": "",     # user translation preferences added to translation prompts (EasyRead #89)
-    "target": "zh-TW",           # Translation language is independent of the interface.
+    "target": langs.DEFAULT,     # Translation language is independent of the interface.
     "target_locale_v": 1,
     "check_updates": False,      # 個人 fork 未設定自己的發佈庫前，不檢查或套用 upstream 更新
     "batch_pages": 2,            # 每次交给模型的页数
@@ -70,6 +71,8 @@ def _saved() -> dict:
     raw = read_json(CONFIG_PATH, {}) or {}
     if raw.get("target") == "zh" and not raw.get("target_locale_v"):
         raw["target"] = "zh-TW"
+    elif "target" not in raw:
+        raw["target"] = langs.valid(os.environ.get("EASYREAD_TARGET"))
     raw["target_locale_v"] = 1
     if raw.get("concurrency_v") != 2 and raw.get("concurrency") == 1:
         # 以前默认 1，而且切到本机 CLI 时设置页会强制改回 1，旧配置里的 1 多半不是自己选的：当成自动。

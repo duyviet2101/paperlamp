@@ -1,10 +1,14 @@
 import datetime
 import os
+import selectors
+import socket
 import ssl
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
+from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -14,7 +18,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-from easyread import http
+from easyread import http, launch
 
 
 class QuietHandler(BaseHTTPRequestHandler):
@@ -26,6 +30,27 @@ class QuietHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "2")
         self.end_headers()
         self.wfile.write(b"ok")
+
+
+class ListenBacklogTest(unittest.TestCase):
+    def test_burst_of_connections_is_queued_without_retry(self):
+        # Keep the server listening without accepting connections so the burst tests the backlog.
+        with launch._Server(("127.0.0.1", 0), BaseHTTPRequestHandler) as httpd, \
+                ExitStack() as clients, selectors.DefaultSelector() as selector:
+            for _ in range(32):
+                client = clients.enter_context(socket.socket())
+                client.setblocking(False)
+                client.connect_ex(httpd.server_address)
+                selector.register(client, selectors.EVENT_WRITE)
+
+            connected = 0
+            deadline = time.monotonic() + 0.5
+            while selector.get_map() and (remaining := deadline - time.monotonic()) > 0:
+                for key, _ in selector.select(timeout=remaining):
+                    if key.fileobj.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                        connected += 1
+                    selector.unregister(key.fileobj)
+            self.assertEqual(connected, 32)
 
 
 class HTTPSVerificationTest(unittest.TestCase):

@@ -46,6 +46,7 @@ function setupLibraryEnvironment() {
 
   const context = {
     window: { PR, addEventListener() {} },
+    matchMedia: () => ({ addEventListener() {} }),
     document: {
       addEventListener(name, fn) { listeners.set(name, fn); },
       body: { classList: { add() {}, remove() {} } },

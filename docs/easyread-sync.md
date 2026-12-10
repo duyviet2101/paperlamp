@@ -21,6 +21,10 @@ after this marker; review them, port what is useful, then move the marker.
 | `0e9c6b4` | Footnote-origin jump returns, table-note and cross-page paragraph prompt rules, SQL line recovery | `fix: footnote returns` |
 | `65271ae`, `851c266` | Sentence boundary after emphasis; in-paper links stay in the tab | `fix: sentence boundary` |
 | `155896c` | Bibliography entries keep page order across batches | `fix(translate): keep bibliography entries` |
+| `108e3f0` | Preserve literal backslashes in offline HTML titles | `fix(export): preserve literal backslashes in HTML titles` |
+| `8ba4d83` | Use a valid `EASYREAD_TARGET` as the default translation language when no target is saved | `feat(config): support EASYREAD_TARGET` |
+| `2891f6b` | Follow system theme changes in desktop tab iframes | `fix(desktop): follow system theme in tab iframes` |
+| `dead9f6`, `1b6e01e` | Queue at least 64 HTTP connections and preserve larger Python defaults | `fix(server): increase HTTP listen backlog` |
 
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 

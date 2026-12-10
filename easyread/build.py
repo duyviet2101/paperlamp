@@ -537,7 +537,7 @@ def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, ex
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     page = page.replace("<!--PR:DATA-->", f'<script id="pr-data" type="application/json">{payload}</script>')
     title = paper.get("meta", {}).get("title_zh") or paper.get("meta", {}).get("title_en") or i18n.tr("论文", lang)
-    page = re.sub(r"<title>.*?</title>", f"<title>{htmllib.escape(title)}</title>", page, count=1)
+    page = re.sub(r"<title>.*?</title>", lambda _: f"<title>{htmllib.escape(title)}</title>", page, count=1)
 
     # Pre-render static readable paper markup into <article id="paper"> so viewers without JS
     # (e.g. Apple Quick Look in Files/AirDrop/Mail on iOS/iPadOS, Android HTMLViewer) render the paper immediately.

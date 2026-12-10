@@ -8,6 +8,39 @@ from unittest import mock
 from easyread import config
 
 
+class TranslationTargetDefaultTest(unittest.TestCase):
+    def test_environment_fills_only_missing_target(self):
+        cases = (
+            (None, {}, "zh-TW"),
+            ("", {}, "zh-TW"),
+            ("invalid", {}, "zh-TW"),
+            ("vi", {}, "vi"),
+            ("zh", {}, "zh"),
+            ("vi", {"target": "ja"}, "ja"),
+            ("vi", {"target": "zh", "target_locale_v": 1}, "zh"),
+            ("vi", {"target": "zh"}, "zh-TW"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            with mock.patch.object(config, "CONFIG_PATH", path), mock.patch.object(config, "_SOURCE_MODE", True):
+                for env, saved, expected in cases:
+                    with self.subTest(env=env, saved=saved), mock.patch.dict(os.environ, clear=True):
+                        if env is not None:
+                            os.environ["EASYREAD_TARGET"] = env
+                        path.write_text(json.dumps(saved), encoding="utf-8")
+                        self.assertEqual(config.load()["target"], expected)
+
+    def test_saving_other_settings_uses_environment_default(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(config, "CONFIG_PATH", Path(tmp) / "config.json"), \
+                mock.patch.object(config, "_SOURCE_MODE", True), \
+                mock.patch.dict(os.environ, {"EASYREAD_TARGET": "vi"}):
+            self.assertEqual(config.save({"engine": "none"})["target"], "vi")
+            with mock.patch.dict(os.environ, {"EASYREAD_TARGET": "ja"}):
+                self.assertEqual(config.load()["target"], "vi")
+                self.assertEqual(config.save({"target": "fr"})["target"], "fr")
+
+
 class LegacyHomeMigrationTest(unittest.TestCase):
     def run_migration(self, root: Path) -> tuple[Path, Path]:
         legacy = root / "EasyRead"
