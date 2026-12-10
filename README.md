@@ -4,27 +4,23 @@
 
 Đọc bài báo khoa học tiếng Anh song ngữ Anh – Việt, hỏi AI ngay trên trang, ghi chú và lưu lại trong một thư viện trên máy của bạn.
 
-PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://github.com/YuriyLin/PaperRead), vốn phát triển từ [EasyRead](https://github.com/Edwardxlai/easyread). Phần lớn tính năng là công sức của hai dự án gốc; PaperLamp bổ sung tiếng Việt và một số tiện ích khi đọc.
-
 > **Trạng thái:** giai đoạn đầu. Có bản cài cho macOS (Apple Silicon), Windows x64 và Linux x64 ở trang [Releases](https://github.com/duyviet2101/paperlamp/releases) và trên [trang giới thiệu](https://duyviet2101.github.io/paperlamp/); bản Windows và Linux chưa được thử nhiều, gặp lỗi xin [báo ở đây](https://github.com/duyviet2101/paperlamp/issues).
 
 ![Bản dịch tiếng Việt bên trái, PDF gốc bên phải](docs/images/vi/reader.jpg)
 
+## Tính năng
+
+- **Dịch cả bài sang tiếng Việt**, giữ công thức, hình, bảng, chú thích và trích dẫn. Câu bị cắt ngang giữa hai trang được kiểm tra và dịch bổ sung.
+- **Đối chiếu với PDF gốc**: xem bản dịch, bản gốc hoặc song ngữ; cuộn đến đâu, PDF bám theo và tô sáng đúng đoạn tương ứng.
+- **Hỏi AI ngay trên trang**: bôi đen một đoạn để hỏi, hoặc hỏi cả thư viện. Câu trả lời có trích dẫn, bấm vào là mở đúng bài, đúng đoạn; AI tự đọc, tìm trong bài và xem trang PDF gốc khi cần.
+- **Dịch nhanh đoạn bôi đen** và phát âm, có thể dùng một mô hình riêng rẻ hơn, kèm thuật ngữ của bài để dịch sát ngữ cảnh.
+- **Sơ đồ tư duy, phân tích sâu, so sánh nghiên cứu** do AI tạo, trả lời bằng tiếng Việt.
+- **Ghi chú, tô sáng, nhãn dán, viết tay** trên trang; xuất HTML ngoại tuyến để gửi cho người khác.
+- **Thư viện của riêng bạn**: nhập PDF, link arXiv/DOI, bài web, hoặc bài được trích dẫn chỉ với một lần bấm. Thư mục theo dõi tự nhập PDF mới; AI gợi ý danh mục. Tiêu đề gốc hiện lớn, tiêu đề dịch là dòng phụ.
+- **Giao diện tiếng Việt** (mặc định) hoặc tiếng Anh; nhiều kiểu chữ đủ dấu tiếng Việt (Times New Roman, Georgia, Baskerville…).
+- **Tự báo khi có bản mới** trên trang Releases.
+
 ![Thư viện: tiêu đề gốc ở trên, tiêu đề dịch bên dưới](docs/images/vi/library.jpg)
-
-## Khác gì so với PaperRead
-
-- **Giao diện tiếng Việt** (mặc định) hoặc tiếng Anh, đổi bằng nút ngôn ngữ trên thanh trên cùng.
-- **Dịch sang tiếng Việt**: thêm tiếng Việt vào danh sách ngôn ngữ dịch. Sơ đồ tư duy, phân tích sâu, so sánh nghiên cứu và các nội dung AI khác cũng trả lời theo ngôn ngữ của bản dịch.
-- **Giao diện tiếng Anh đầy đủ**: bổ sung khoảng 90 chuỗi còn thiếu ở bản gốc.
-- **AI tự mở bài báo khi cần**: với API tương thích OpenAI, mô hình có thể tự đọc, tìm trong bài và xem trang PDF gốc khi trả lời.
-- **Dịch đoạn bôi đen**: chọn được mô hình riêng (ví dụ mô hình rẻ hơn), kèm tên bài và các thuật ngữ liên quan để dịch sát ngữ cảnh.
-- **Thêm kiểu chữ**: Times New Roman, Georgia, Baskerville, đều đủ dấu tiếng Việt.
-- **Tài liệu tham khảo kiểu tác giả – năm** hiển thị đúng, có in nghiêng, in đậm và liên kết DOI.
-- **Tính năng lấy lại từ EasyRead**: phát âm và dịch đoạn chọn, dịch dạng stream có khôi phục, điều hướng và nhập trích dẫn…
-- **Báo khi hai dự án gốc có cập nhật** mỗi lần mở ứng dụng.
-
-Chi tiết: [LOCAL_PATCHES.md](LOCAL_PATCHES.md). Các commit EasyRead đã port: [docs/easyread-sync.md](docs/easyread-sync.md).
 
 ## Cài đặt
 
@@ -74,14 +70,15 @@ Cần Python 3.10+ với [uv](https://docs.astral.sh/uv/) và Node.js.
 ```bash
 git clone https://github.com/duyviet2101/paperlamp.git
 cd paperlamp
-git remote add upstream https://github.com/YuriyLin/PaperRead.git
-git remote add easyread https://github.com/Edwardxlai/easyread.git
-git fetch upstream && git fetch easyread
 uv venv .venv
 scripts/local-update.sh --build
 ```
 
-Lệnh cuối cài thư viện, chạy test, build và cài ứng dụng vào `/Applications`. Hai remote `upstream` và `easyread` dùng để nhận cập nhật từ dự án gốc và để ứng dụng báo khi có commit mới.
+Lệnh cuối cài thư viện, chạy test, build và cài ứng dụng vào `/Applications`. Về sau, để lấy code mới nhất từ repo này rồi build lại, chỉ cần chạy:
+
+```bash
+scripts/local-update.sh
+```
 
 Chạy thử bản web không cần build:
 
@@ -90,11 +87,11 @@ uv pip install --python .venv/bin/python -e .
 .venv/bin/python -m easyread serve
 ```
 
-Muốn sửa code hoặc gửi pull request: xem [CONTRIBUTING.md](CONTRIBUTING.md). Hướng dẫn chung về mô hình AI và Docker: [README tiếng Anh của PaperRead](README.en.md).
+Muốn sửa code hoặc gửi pull request: xem [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Dữ liệu và quyền riêng tư
 
-Thư viện, bản dịch, ghi chú và cấu hình (kể cả API key) nằm trong `~/PaperLamp` trên máy bạn. Nếu máy đã có thư mục `~/PaperRead` (từ PaperRead), PaperLamp dùng luôn thư mục đó và không di chuyển gì. Nội dung bài báo chỉ được gửi tới dịch vụ AI do bạn tự cấu hình.
+Thư viện, bản dịch, ghi chú và cấu hình (kể cả API key) nằm trong `~/PaperLamp` trên máy bạn. Nội dung bài báo chỉ được gửi tới dịch vụ AI do bạn tự cấu hình.
 
 ## Đóng góp
 
@@ -106,11 +103,9 @@ Hoan nghênh báo lỗi, góp ý bản dịch, ý tưởng tính năng và pull 
 
 ## Giấy phép và ghi công
 
-Mã nguồn dùng [giấy phép MIT](LICENSE), giữ nguyên bản quyền của các tác giả gốc:
+PaperLamp dùng [giấy phép MIT](LICENSE). Mã nguồn kế thừa từ hai dự án mã nguồn mở, cảm ơn các tác giả:
 
-- [EasyRead](https://github.com/Edwardxlai/easyread) – LiangXiLin
 - [PaperRead](https://github.com/YuriyLin/PaperRead) – YuriyLin
+- [EasyRead](https://github.com/Edwardxlai/easyread) – LiangXiLin
 
 Sticker dùng giấy phép riêng: Lucide (ISC), một phần Feather (MIT), Mega Doodles Pack (CC BY-SA 4.0); xem [data/stickers/README.md](data/stickers/README.md) và [license-manifest.json](data/stickers/license-manifest.json).
-
-PaperLamp là dự án cộng đồng độc lập, không liên kết và không được bảo trợ bởi tác giả PaperRead hay EasyRead.

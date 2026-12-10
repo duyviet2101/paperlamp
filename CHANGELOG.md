@@ -2,7 +2,7 @@
 
 ## v1.6.0
 
-Bản phát hành đầu tiên của **PaperLamp**, bản tùy biến cho người Việt dựa trên PaperRead 1.5.4 và EasyRead.
+Bản phát hành đầu tiên của **PaperLamp**: đọc bài báo khoa học song ngữ Anh – Việt.
 
 **Tiếng Việt**
 - Giao diện tiếng Việt (mặc định) và tiếng Anh; ngôn ngữ dịch mặc định là tiếng Việt.
@@ -24,7 +24,6 @@ Bản phát hành đầu tiên của **PaperLamp**, bản tùy biến cho ngư�
 - Phân loại AI: gợi ý và sàng lọc danh mục cho bài báo.
 - Thư mục theo dõi: tự nhập PDF mới, đồng bộ danh mục theo thư mục con, tùy chọn tự dịch.
 
-Chi tiết các thay đổi so với PaperRead: [LOCAL_PATCHES.md](LOCAL_PATCHES.md).
 
 ## v1.5.4
 

@@ -1,68 +1,25 @@
 #!/usr/bin/env bash
-# Merge upstream PaperRead into PaperLamp main, test, rebuild, install.
+# Update a PaperLamp checkout from origin (duyviet2101/paperlamp), test, rebuild, install.
 #
-#   scripts/local-update.sh            # fetch + merge upstream + test + build + install
-#   scripts/local-update.sh --continue # after resolving a merge conflict: commit the merge, then test/build/install
+#   scripts/local-update.sh            # pull origin/main (fast-forward) + test + build + install
 #   scripts/local-update.sh --build    # skip git, just test + build + install the current checkout
 #
-# EasyRead (Edwardxlai/easyread) cannot be merged (different layout). The script lists its new commits
-# since the marker in docs/easyread-sync.md; port useful ones with scripts/local_port_easyread.py.
-#
-# Patches are described in LOCAL_PATCHES.md. Nothing is pushed; push main to origin yourself.
+# PaperLamp is the only update source. PaperRead and EasyRead are credited upstreams (MIT), not required remotes.
+# Maintainers only, opt-in:
+#   scripts/local-update.sh --upstream # also merge YuriyLin/PaperRead main and list new EasyRead commits
+#   scripts/local-update.sh --continue # after resolving a conflict from --upstream: commit the merge, then build
+# Nothing is pushed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BRANCH="main"
-UPSTREAM="upstream/main"   # YuriyLin/PaperRead; origin is duyviet2101/paperlamp
+UPSTREAM="upstream/main"   # YuriyLin/PaperRead, used only with --upstream
 APP="/Applications/PaperLamp.app"
 OLD_APP="/Applications/PaperRead.app"   # local builds before the PaperLamp rename
 cd "$ROOT"
 PY="$ROOT/.venv/bin/python"
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
-
-git_step() {
-  if [ "${1:-}" = "--continue" ]; then
-    say "Finishing merge"
-    GIT_EDITOR=true git commit --no-edit
-    return
-  fi
-  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    echo "Working tree has uncommitted changes. Commit or stash them first:"; git status --short; exit 1
-  fi
-  git switch "$BRANCH"
-  say "Fetching upstream (PaperRead) and EasyRead"
-  git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/YuriyLin/PaperRead.git
-  git fetch upstream
-  git remote get-url easyread >/dev/null 2>&1 || git remote add easyread https://github.com/Edwardxlai/easyread.git
-  git fetch -q easyread || echo "(could not fetch EasyRead; skipping its report)"
-  local behind
-  behind=$(git rev-list --count "HEAD..$UPSTREAM")
-  echo "Upstream has $behind new commit(s)."
-  git tag -f "local-backup-$(date +%Y%m%d-%H%M%S)" HEAD >/dev/null
-  say "Merging $UPSTREAM into $BRANCH"
-  # Merge, not rebase: main is published, so its history must not be rewritten.
-  if ! git merge --no-edit "$UPSTREAM"; then
-    cat <<'EOF'
-
-Merge stopped on a conflict. To resolve:
-  1. git status                       # see conflicted files
-  2. edit the files (for easyread/web/i18n/en.json keep BOTH sides' entries; it is a flat JSON object;
-     README.md is PaperLamp's own, keep ours: git checkout --ours README.md)
-  3. git add <files>
-  4. scripts/local-update.sh --continue
-To give up and return to the previous state:  git merge --abort
-(A backup tag local-backup-<time> points at the pre-update commit.)
-EOF
-    exit 1
-  fi
-}
-
-case "${1:-}" in
-  --build) ;;
-  --continue) git_step --continue ;;
-  *) git_step ;;
-esac
 
 easyread_report() {
   local mark
@@ -74,7 +31,62 @@ easyread_report() {
     git log --no-merges --format='  %h %ad %s' --date=short "$mark..easyread/main" | head -40
   fi
 }
-[ "${1:-}" = "--build" ] || easyread_report
+require_clean() {
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "Working tree has uncommitted changes. Commit or stash them first:"; git status --short; exit 1
+  fi
+}
+
+pull_origin() {
+  require_clean
+  git switch "$BRANCH"
+  say "Fetching PaperLamp (origin)"
+  git fetch origin
+  git merge --ff-only "origin/$BRANCH" || {
+    echo "Local $BRANCH has diverged from origin/$BRANCH; merge or rebase it yourself, then rerun with --build."; exit 1; }
+}
+
+merge_upstream() {  # maintainers: bring in PaperRead changes, list EasyRead commits to port
+  if [ "${1:-}" = "--continue" ]; then
+    say "Finishing merge"
+    GIT_EDITOR=true git commit --no-edit
+    return
+  fi
+  pull_origin
+  say "Fetching PaperRead and EasyRead"
+  git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/YuriyLin/PaperRead.git
+  git fetch upstream
+  git remote get-url easyread >/dev/null 2>&1 || git remote add easyread https://github.com/Edwardxlai/easyread.git
+  git fetch -q easyread || echo "(could not fetch EasyRead; skipping its report)"
+  echo "PaperRead has $(git rev-list --count "HEAD..$UPSTREAM") new commit(s)."
+  git tag -f "local-backup-$(date +%Y%m%d-%H%M%S)" HEAD >/dev/null
+  say "Merging $UPSTREAM into $BRANCH"
+  # Merge, not rebase: main is published, so its history must not be rewritten.
+  if ! git merge --no-edit "$UPSTREAM"; then
+    cat <<'EOF2'
+
+Merge stopped on a conflict. To resolve:
+  1. git status                       # see conflicted files
+  2. edit the files (for easyread/web/i18n/en.json keep BOTH sides' entries; it is a flat JSON object;
+     README.md, CONTRIBUTING.md and .github/ISSUE_TEMPLATE are PaperLamp's own: git checkout --ours <file>)
+  3. git add <files>
+  4. scripts/local-update.sh --continue
+To give up and return to the previous state:  git merge --abort
+(A backup tag local-backup-<time> points at the pre-update commit.)
+EOF2
+    exit 1
+  fi
+  easyread_report
+}
+
+case "${1:-}" in
+  --build) ;;
+  --upstream) merge_upstream ;;
+  --continue) merge_upstream --continue ;;
+  "") pull_origin ;;
+  *) echo "Unknown option: $1 (use --build, --upstream or --continue)"; exit 1 ;;
+esac
+
 
 say "Installing dependencies"
 if command -v uv >/dev/null; then uv pip install -q --python "$PY" -e . pyinstaller; else "$PY" -m pip install -q -e . pyinstaller; fi
@@ -88,16 +100,6 @@ if ! "$PY" scripts/local_i18n_scan.py; then
   echo "New Chinese UI strings above have no English yet. Add them to easyread/web/i18n/en.json, commit, then rerun with --build."
   exit 1
 fi
-
-write_sync_marks() {  # commits this build is based on, read by electron/local-sync-check.cjs at launch
-  local pr er
-  pr=$(git merge-base HEAD "$UPSTREAM")
-  er=$(sed -n 's/.*synced-through: \([0-9a-f]*\).*/\1/p' docs/easyread-sync.md 2>/dev/null | head -1)
-  er=$(git rev-parse -q --verify "$er^{commit}" 2>/dev/null || echo "$er")
-  printf '{"paperread": {"repo": "YuriyLin/PaperRead", "base": "%s"}, "easyread": {"repo": "Edwardxlai/easyread", "base": "%s"}}\n' \
-    "$pr" "$er" > electron/local-sync.json
-}
-write_sync_marks
 
 say "Building backend and app"
 "$PY" scripts/build_backend.py > build-backend.log 2>&1 || { tail -20 build-backend.log; exit 1; }

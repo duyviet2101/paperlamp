@@ -10,7 +10,6 @@ const startup = require("./startup-feedback.cjs");
 const { registerUpdates } = require("./desktop-updates.cjs");
 const deepLink = require("./deep-link.cjs");
 const desktopTabs = require("./desktop-tabs.cjs");
-const localSync = require("./local-sync-check.cjs");
 
 // 新版使用 PaperRead 資料夾；第一次升級時把舊版 EasyRead 的桌面偏好
 // 搬到新位置，避免改名後像是全新安裝。搬移失敗時保留舊資料，不覆蓋任何內容。
@@ -494,10 +493,7 @@ if (!app.requestSingleInstanceLock()) {
         if (mainWindow) await mainWindow.loadURL(desktopTabs.shellUrl(url));
       },
     });
-    const opened = createWindow();
-    // Local build: report new commits in the two source repositories once per launch (see local-sync-check.cjs)
-    opened.finally(() => localSync.run({ dialog, getWindow: () => mainWindow }).catch(() => {}));
-    return opened;
+    return createWindow();
   });
   app.on("before-quit", event => {
     if (quitting) return;

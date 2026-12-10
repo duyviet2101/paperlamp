@@ -22,4 +22,4 @@ Các mục dưới đây chỉ là gợi ý, ghi được bao nhiêu thì ghi; c
 - Mô hình dùng để dịch:
 
 **Thông báo lỗi hoặc ảnh chụp**
-<!-- Log nằm ở easyread.log trong thư mục dữ liệu (~/PaperLamp, hoặc ~/PaperRead nếu máy đã có từ trước); dán vài chục dòng cuối là đủ -->
+<!-- Log nằm ở easyread.log trong thư mục dữ liệu (thường là ~/PaperLamp); dán vài chục dòng cuối là đủ -->

@@ -1,15 +1,16 @@
 # PaperLamp patches (branch `main`)
 
-PaperLamp (`origin` = duyviet2101/paperlamp) tracks `upstream/main` (YuriyLin/PaperRead) and keeps its own commits on top.
-Upstream is merged, not rebased, because `main` is published.
-Update, rebuild and reinstall the desktop app with:
+PaperLamp (`origin` = duyviet2101/paperlamp) is the only update source. PaperRead (YuriyLin) and EasyRead
+(Edwardxlai) are credited upstreams under MIT. Pull, rebuild and reinstall the desktop app with:
 
 ```bash
-scripts/local-update.sh
+scripts/local-update.sh            # fast-forward main from origin, test, build, install
 ```
 
-If the merge stops on a conflict, resolve the files, `git add` them, then run `scripts/local-update.sh --continue`.
-A tag `local-backup-<time>` marks the state before each update, and `git merge --abort` undoes a half-finished one.
+Maintainers can still bring in PaperRead changes with `scripts/local-update.sh --upstream` (merged, not rebased,
+because `main` is published). If that merge stops on a conflict, resolve the files, `git add` them, then run
+`scripts/local-update.sh --continue`. A tag `local-backup-<time>` marks the state before each upstream merge, and
+`git merge --abort` undoes a half-finished one.
 `README.md` is PaperLamp's own Vietnamese README; on a conflict keep ours. Push with `git push origin main`.
 
 ## What the patches change
@@ -40,12 +41,10 @@ A tag `local-backup-<time>` marks the state before each update, and `git merge -
    (it skips `easyread/research/`, `web/src/` and `i18n-ok` / `i18n-dom` lines); `scripts/local-update.sh`; `scripts/local_port_easyread.py <commit>` applies an EasyRead commit with path mapping
    and a three-way merge; `scripts/local_port_strings.py` copies English strings for ported code from EasyRead.
 
-7. **Source update notice** (`electron/local-sync-check.cjs`, test `tests/test_local_sync_check.cjs`). On each launch
-   the app asks GitHub's compare API whether `YuriyLin/PaperRead` main has commits after the build's merge-base and
-   whether `Edwardxlai/easyread` main has commits after the `synced-through` marker, and shows an info dialog listing
-   them (OK button only; nothing is downloaded). `local-update.sh` writes those two marks to `electron/local-sync.json`
-   (excluded from git) before building. The notice repeats until a rebuild moves the marks, so EasyRead commits that
-   do not apply must still be recorded in the ledger and the marker moved past them. Offline or API errors show nothing.
+7. **Single update source** (`scripts/local-update.sh`). PaperLamp (`origin`) is the only update source: the script
+   fast-forwards `main` from `origin` by default. Merging PaperRead and listing EasyRead commits is opt-in for
+   maintainers (`--upstream`, then `--continue` after a conflict). The former launch notice about new commits in the
+   two upstream repositories (`electron/local-sync-check.cjs`) was removed; the app only checks PaperLamp Releases.
 
 8. **More typefaces** (`panels.js`, `settings-tabs.js`, `reader.css`, `reading-language.css`): Times New Roman, Georgia and Baskerville next
    to Serif / Sans-serif in the Aa panel and Settings > Reading. `body.font-<name>` points `--serif-en` and
@@ -81,10 +80,10 @@ A tag `local-backup-<time>` marks the state before each update, and `git merge -
    Tests: `tests/test_i18n.py` and `tests/test_i18n.cjs`. After each upstream merge, add Vietnamese translations
    for new keys. `scripts/local_i18n_scan.py` reports missing entries.
 
-## Receiving updates from both repositories
+## Taking changes from the upstream projects (maintainers, optional)
 
-- **PaperRead (`upstream`)**: `scripts/local-update.sh` merges `upstream/main` into `main`.
-- **EasyRead**: the same script fetches it and lists the commits after the marker in `docs/easyread-sync.md`.
+- **PaperRead (`upstream`)**: `scripts/local-update.sh --upstream` merges `upstream/main` into `main`.
+- **EasyRead**: the same command fetches it and lists the commits after the marker in `docs/easyread-sync.md`.
   For each useful one: `.venv/bin/python scripts/local_port_easyread.py <commit>` (add `--check` first), resolve
   conflicts (keep PaperRead's design where it differs), `scripts/local_port_strings.py`, run tests, commit with
   "(port EasyRead <sha>)" in the message, add a row to the ledger and move the marker. Then
