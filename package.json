@@ -1,6 +1,6 @@
 {
   "name": "paperread-desktop",
-  "version": "1.5.4",
+  "version": "1.6.0",
   "description": "PaperLamp: bilingual English-Vietnamese paper reader (based on PaperRead and EasyRead)",
   "author": {
     "name": "PaperLamp contributors"
@@ -87,10 +87,10 @@
       "uninstallerIcon": "electron/assets/paperread.ico",
       "artifactName": "PaperLamp-Setup-${version}.exe",
       "installerLanguages": [
-        "zh_TW",
+        "vi_VN",
         "en_US"
       ],
-      "language": "1028"
+      "language": "1066"
     },
     "mac": {
       "icon": "electron/assets/icon.png",

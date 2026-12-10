@@ -6,13 +6,13 @@
 
 PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://github.com/YuriyLin/PaperRead), vốn phát triển từ [EasyRead](https://github.com/Edwardxlai/easyread). Phần lớn tính năng là công sức của hai dự án gốc; PaperLamp bổ sung tiếng Việt và một số tiện ích khi đọc.
 
-> **Trạng thái:** giai đoạn đầu, chưa có bản cài sẵn; hiện chỉ build được từ mã nguồn trên macOS (Apple Silicon).
+> **Trạng thái:** giai đoạn đầu. Có bản cài cho macOS (Apple Silicon), Windows x64 và Linux x64 ở trang [Releases](https://github.com/duyviet2101/paperlamp/releases); bản Windows và Linux chưa được thử nhiều, gặp lỗi xin báo ở mục Issues.
 
 ![Đọc song ngữ cạnh trang PDF gốc](docs/images/readingpage.jpg)
 
 ## Khác gì so với PaperRead
 
-- **Giao diện tiếng Việt**. Chọn **Cài đặt → Đọc → Ngôn ngữ giao diện → Tiếng Việt**, hoặc dùng nút ngôn ngữ trên thanh trên cùng.
+- **Giao diện tiếng Việt** (mặc định) hoặc tiếng Anh, đổi bằng nút ngôn ngữ trên thanh trên cùng.
 - **Dịch sang tiếng Việt**: thêm tiếng Việt vào danh sách ngôn ngữ dịch. Sơ đồ tư duy, phân tích sâu, so sánh nghiên cứu và các nội dung AI khác cũng trả lời theo ngôn ngữ của bản dịch.
 - **Giao diện tiếng Anh đầy đủ**: bổ sung khoảng 90 chuỗi còn thiếu ở bản gốc.
 - **AI tự mở bài báo khi cần**: với API tương thích OpenAI, mô hình có thể tự đọc, tìm trong bài và xem trang PDF gốc khi trả lời.
@@ -23,6 +23,47 @@ PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://gi
 - **Báo khi hai dự án gốc có cập nhật** mỗi lần mở ứng dụng.
 
 Chi tiết: [LOCAL_PATCHES.md](LOCAL_PATCHES.md). Các commit EasyRead đã port: [docs/easyread-sync.md](docs/easyread-sync.md).
+
+## Cài đặt
+
+Tải bản mới nhất ở trang [Releases](https://github.com/duyviet2101/paperlamp/releases/latest):
+
+| Hệ điều hành | Tệp |
+|---|---|
+| macOS (Apple Silicon: M1 trở lên) | `PaperLamp-<phiên bản>-arm64.dmg` |
+| Windows 10/11 (x64) | `PaperLamp-Setup-<phiên bản>.exe` |
+| Linux (x64) | `PaperLamp-<phiên bản>.AppImage` |
+
+PaperLamp chưa được ký số (không có chứng chỉ Apple Developer hay chứng chỉ ký mã Windows), nên hệ điều hành sẽ cảnh báo ở lần mở đầu tiên. Ứng dụng mã nguồn mở và được build tự động trên GitHub Actions từ chính mã nguồn trong repo này.
+
+### macOS
+
+1. Mở tệp `.dmg`, kéo **PaperLamp** vào thư mục **Applications**.
+2. Mở PaperLamp. Nếu macOS báo không thể mở vì không xác minh được nhà phát triển, chọn một trong hai cách:
+   - **Cách 1:** vào **System Settings → Privacy & Security**, kéo xuống phần Security, bấm **Open Anyway** cạnh dòng nhắc đến PaperLamp, rồi xác nhận bằng mật khẩu hoặc Touch ID. (Từ macOS 15, cách cũ "chuột phải → Open" không còn bỏ qua được cảnh báo.)
+   - **Cách 2:** mở **Terminal** và chạy lệnh dưới đây, rồi mở lại ứng dụng. Cách này cũng sửa lỗi "PaperLamp is damaged and can't be opened".
+     ```bash
+     xattr -cr /Applications/PaperLamp.app
+     ```
+
+Chỉ cần làm một lần; các lần sau ứng dụng mở bình thường.
+
+### Windows
+
+Chạy `PaperLamp-Setup-<phiên bản>.exe`. Nếu Windows SmartScreen hiện "Windows protected your PC", bấm **More info → Run anyway**. Trình cài đặt có tiếng Việt và cho chọn thư mục cài.
+
+### Linux
+
+```bash
+chmod +x PaperLamp-*.AppImage
+./PaperLamp-*.AppImage
+```
+
+Trên Ubuntu 22.04 trở lên, nếu báo thiếu FUSE thì cài `libfuse2` (Ubuntu 24.04: `libfuse2t64`).
+
+### Lần mở đầu tiên
+
+Vào **Cài đặt → Mô hình** (biểu tượng bánh răng) để nhập API key (OpenAI, Gemini, Claude, DeepSeek… hoặc dịch vụ tương thích OpenAI), hoặc dùng Claude Code / Codex CLI đã đăng nhập sẵn trên máy. Ngôn ngữ dịch mặc định là tiếng Việt.
 
 ## Cài từ mã nguồn (macOS)
 

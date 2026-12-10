@@ -1,5 +1,31 @@
 # 更新紀錄
 
+## v1.6.0
+
+Bản phát hành đầu tiên của **PaperLamp**, bản tùy biến cho người Việt dựa trên PaperRead 1.5.4 và EasyRead.
+
+**Tiếng Việt**
+- Giao diện tiếng Việt (mặc định) và tiếng Anh; ngôn ngữ dịch mặc định là tiếng Việt.
+- Tiêu đề gốc của bài báo luôn hiện lớn nhất, tiêu đề dịch là dòng phụ bên dưới.
+- Logo và tên mới PaperLamp.
+
+**Đọc và dịch**
+- Kiểm tra câu nối giữa hai trang sau khi dịch, chỉ dịch bổ sung đúng câu bị thiếu hoặc lặp.
+- Nhập và đọc bài viết web (blog, Hugging Face Space): lưu bản sao đọc offline, ghi chú, dịch, công thức.
+- Bám theo PDF căn giữa đoạn đang đọc; lưu hình (PNG) và bảng (TSV); phóng to bằng Cmd/Ctrl +, −, 0.
+- Bài dài được tải dần; Markdown trong chat và ghi chú hiển thị bằng markdown-it.
+
+**Hỏi AI**
+- Hỏi AI chỉ gửi phần liên quan của bài; mẫu câu trả lời có sẵn và mẫu riêng.
+- Hỏi cả thư viện, câu trả lời có trích dẫn mở đúng bài và đúng đoạn.
+
+**Thư viện**
+- Nhập bài được trích dẫn chỉ với một lần bấm, có tùy chọn dịch luôn.
+- Phân loại AI: gợi ý và sàng lọc danh mục cho bài báo.
+- Thư mục theo dõi: tự nhập PDF mới, đồng bộ danh mục theo thư mục con, tùy chọn tự dịch.
+
+Chi tiết các thay đổi so với PaperRead: [LOCAL_PATCHES.md](LOCAL_PATCHES.md).
+
 ## v1.5.4
 
 **PDF 結構解析與 MinerU 整合（選配）**

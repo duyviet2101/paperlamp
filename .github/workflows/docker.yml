@@ -22,7 +22,7 @@ jobs:
       - name: Resolve image name
         id: image
         shell: bash
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/paperread" >> "$GITHUB_OUTPUT"
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/paperlamp" >> "$GITHUB_OUTPUT"
       - name: Resolve image tag
         id: tag
         shell: bash
