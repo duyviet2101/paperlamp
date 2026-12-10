@@ -53,6 +53,8 @@ def main() -> int:
             if not HAN.search(lit):
                 continue
             where = f"{path.relative_to(ROOT)}:{code.count(chr(10), 0, m.start()) + 1}"
+            if re.search(r"\.includes\(\s*$", code[max(0, m.start() - 12):m.start()]):
+                continue  # keyword matching against backend messages, not shown text
             wrapped = bool(re.search(r"\bt\(\s*$", code[max(0, m.start() - 6):m.start()])) and not lit.startswith("`")
             body = ic._unquote(lit)
             if wrapped:
