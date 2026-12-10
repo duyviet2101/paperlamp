@@ -70,6 +70,9 @@ A tag `local-backup-<time>` marks the state before each update, and `git merge -
    The backend's "PaperRead 已啟動" launch line, the `paperread`/`easyread` link schemes and the icon are unchanged.
    `local-update.sh` installs `/Applications/PaperLamp.app` and moves an old `/Applications/PaperRead.app` to Trash.
    Tests: `tests/test_updates.py` (PaperLampRepoTest), the cloud-folder tests.
+    Logo: the origami lamp icon replaces PaperRead's in place (same file names, so upstream references keep working):
+    `electron/assets/{icon.png,icon.ico,paperread.ico}`, `easyread/web/{paperread-mark.png,icon.ico}`, README logo
+    `docs/images/paperlamp-logo.png`; the header shows Paper**Lamp** and the mark is no longer inverted in dark mode.
 12. **Vietnamese interface (vi)**: automatic locale detection, Vietnamese AI replies for untranslated papers,
    and localized online and offline interfaces. Backend: `easyread/{i18n,langs,translate,build,server}.py` and
    `easyread/research/deep_analysis.py`. Frontend: `web/i18n/{en,vi}.json`, `web/css/{base,reading-language}.css`,

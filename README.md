@@ -1,10 +1,12 @@
+<p align="center"><img src="docs/images/paperlamp-logo.png" width="160" alt="PaperLamp"></p>
+
 # PaperLamp · Đèn Sách
 
 Đọc bài báo khoa học tiếng Anh song ngữ Anh – Việt, hỏi AI ngay trên trang, ghi chú và lưu lại trong một thư viện trên máy của bạn.
 
 PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://github.com/YuriyLin/PaperRead), vốn phát triển từ [EasyRead](https://github.com/Edwardxlai/easyread). Phần lớn tính năng là công sức của hai dự án gốc; PaperLamp bổ sung tiếng Việt và một số tiện ích khi đọc.
 
-> **Trạng thái:** giai đoạn đầu, chưa có bản cài sẵn; hiện chỉ build được từ mã nguồn trên macOS (Apple Silicon). Logo vẫn là logo PaperRead.
+> **Trạng thái:** giai đoạn đầu, chưa có bản cài sẵn; hiện chỉ build được từ mã nguồn trên macOS (Apple Silicon).
 
 ![Đọc song ngữ cạnh trang PDF gốc](docs/images/readingpage.jpg)
 

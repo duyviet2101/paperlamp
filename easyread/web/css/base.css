@@ -146,7 +146,7 @@ img.mark { max-width: 26px; max-height: 26px; }
 .brand-back { gap: 3px; padding: 0 8px 0 4px; color: var(--ink-3); }
 .brand-back .mark { width: 24px; height: 24px; }
 .brand small { font: 400 12.5px/1 var(--ui); color: var(--ink-3); letter-spacing: .02em; margin-left: 2px; }
-html[data-theme="dark"] img.mark[src*="paperread-mark.png"] { filter: invert(1); }
+/* PaperLamp: the mark is the full-colour app icon, so it is not inverted in dark mode. */
 
 /* 按钮 */
 .btn {
