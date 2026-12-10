@@ -2,7 +2,7 @@
 .fig-placeholder { width: 100%; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 9px; border: 1px dashed var(--rule); border-radius: 8px; background: transparent; color: var(--ink-3); cursor: pointer; font: 12px/1.6 var(--ui); }
 .fig-placeholder:hover { color: var(--ink); border-color: var(--ink-3); }
 img.mark { object-fit: contain; }
-html[data-theme="dark"] img.mark { filter: invert(1); }
+/* PaperLamp: the mark is the full-colour app icon; do not invert it in dark mode. */
 html[lang="zh-TW"] .blk-heading.appendix-start::after { content: "附錄"; }
 html[lang="zh-TW"] .card .q::before { content: "問　"; }
 html[lang="zh-TW"] .card .quote.lost::after { content: "（譯文已改，未找到這段話）"; }
