@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaperLamp · Đọc bài báo khoa học song ngữ Anh – Việt</title>
+<meta name="description" content="PaperLamp: đọc bài báo khoa học tiếng Anh song ngữ Anh – Việt cạnh trang PDF gốc, hỏi AI ngay trên trang, ghi chú và quản lý thư viện trên máy bạn. Miễn phí, mã nguồn mở.">
+<meta property="og:title" content="PaperLamp · Đọc bài báo khoa học song ngữ Anh – Việt">
+<meta property="og:description" content="Dịch bài báo sang tiếng Việt, đọc cạnh PDF gốc, hỏi AI và ghi chú. Miễn phí, mã nguồn mở, chạy trên máy bạn.">
+<meta property="og:image" content="assets/reader.jpg">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap&subset=vietnamese" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f7f2e8;
+    --paper-2: #efe7d7;
+    --card: #fffdf8;
+    --ink: #1d2433;
+    --ink-2: #4a5266;
+    --ink-3: #7a8196;
+    --navy: #16235a;
+    --navy-2: #223580;
+    --amber: #e9a23b;
+    --line: #e2d8c4;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.65 "Be Vietnam Pro", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--navy-2); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { font-family: "Lora", Georgia, serif; font-weight: 600; line-height: 1.25; margin: 0; color: var(--ink); }
+
+  /* header */
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(247, 242, 232, .86); backdrop-filter: blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+  header.top.scrolled { border-bottom-color: var(--line); }
+  .bar { display: flex; align-items: center; gap: 16px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: 18px; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  .brand b { color: var(--navy-2); font-weight: 600; }
+  .bar nav { margin-left: auto; display: flex; gap: 22px; align-items: center; font-size: 15px; }
+  .bar nav a { color: var(--ink-2); text-decoration: none; }
+  .bar nav a:hover { color: var(--ink); }
+  .gh { display: inline-flex; align-items: center; gap: 6px; }
+  .gh svg { width: 18px; height: 18px; }
+
+  /* hero */
+  .hero { padding-top: 72px; padding-bottom: 40px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
+  .eyebrow { display: inline-block; font-size: 13px; font-weight: 500; letter-spacing: .04em; color: var(--navy-2); background: #e6e9f5; border-radius: 999px; padding: 4px 12px; margin-bottom: 18px; }
+  .hero h1 { font-size: clamp(32px, 4.2vw, 50px); letter-spacing: -.01em; text-wrap: balance; }
+  .hero h1 em { font-style: italic; color: var(--navy-2); }
+  .lead { font-size: 18px; color: var(--ink-2); margin: 18px 0 28px; max-width: 34em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 12px; padding: 14px 22px; font: 600 16px/1.2 "Be Vietnam Pro", sans-serif; text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: transform .12s, box-shadow .12s, background .12s; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--navy); color: #fff; box-shadow: 0 6px 18px rgba(22, 35, 90, .22); }
+  .btn.primary:hover { background: var(--navy-2); }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { background: var(--card); }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .btn small { display: block; font-weight: 400; font-size: 12.5px; opacity: .8; margin-top: 3px; }
+  .meta { margin-top: 14px; font-size: 13.5px; color: var(--ink-3); min-height: 1.5em; }
+  .lamp { position: relative; justify-self: center; }
+  .lamp::before { content: ""; position: absolute; inset: -18% -22%; background: radial-gradient(closest-side, rgba(233, 162, 59, .38), rgba(233, 162, 59, 0)); z-index: 0; }
+  .lamp img { position: relative; z-index: 1; width: min(340px, 70vw); filter: drop-shadow(0 24px 40px rgba(22, 35, 90, .25)); border-radius: 22%; }
+
+  /* screenshot */
+  .shot { margin: 24px 0 8px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 60px -30px rgba(29, 36, 51, .35); background: var(--card); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .caption { text-align: center; color: var(--ink-3); font-size: 14px; margin: 10px 0 0; }
+
+  /* sections */
+  section { padding: 72px 0; }
+  .section-head { max-width: 640px; margin-bottom: 36px; }
+  .section-head h2 { font-size: clamp(26px, 3vw, 34px); }
+  .section-head p { color: var(--ink-2); margin: 10px 0 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .feat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 22px 20px; }
+  .feat .ic { width: 38px; height: 38px; border-radius: 10px; background: #e6e9f5; color: var(--navy-2); display: grid; place-items: center; margin-bottom: 14px; }
+  .feat .ic svg { width: 20px; height: 20px; }
+  .feat h3 { font-size: 18px; margin-bottom: 6px; }
+  .feat p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .split { display: grid; grid-template-columns: .9fr 1.1fr; gap: 40px; align-items: center; }
+  .split ul { padding-left: 1.1em; color: var(--ink-2); margin: 16px 0 0; }
+  .split li { margin: 6px 0; }
+
+  /* download */
+  #download { background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .dl { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .dl.mine { border-color: var(--navy-2); box-shadow: 0 0 0 3px rgba(34, 53, 128, .12); }
+  .dl .os { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; }
+  .dl .os svg { width: 22px; height: 22px; }
+  .dl .sub { color: var(--ink-3); font-size: 14px; margin: 0; }
+  .dl .btn { justify-content: center; margin-top: auto; }
+  .dl .btn.disabled { pointer-events: none; opacity: .5; }
+  .tag { font-size: 11.5px; font-weight: 600; color: var(--navy-2); background: #e6e9f5; border-radius: 999px; padding: 2px 8px; margin-left: auto; }
+  .notes { margin-top: 28px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .note { font-size: 14.5px; color: var(--ink-2); }
+  .note h3 { font-size: 16px; margin-bottom: 6px; font-family: "Be Vietnam Pro", sans-serif; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  pre { background: var(--ink); color: #f3efe6; border-radius: 10px; padding: 10px 64px 10px 12px; overflow-x: auto; margin: 8px 0; position: relative; }
+  pre button { position: absolute; top: 6px; right: 6px; font: 500 12px "Be Vietnam Pro", sans-serif; background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+  :not(pre) > code { background: var(--paper-2); padding: 1px 5px; border-radius: 5px; }
+  .older { margin-top: 22px; font-size: 14px; color: var(--ink-3); }
+
+  /* footer */
+  footer { padding: 40px 0 56px; color: var(--ink-3); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+  footer a { color: var(--ink-2); }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; padding-top: 40px; gap: 28px; }
+    .lamp { order: -1; justify-self: start; }
+    .lamp img { width: 140px; }
+    .grid, .dl-grid, .notes { grid-template-columns: 1fr; }
+    .split { grid-template-columns: 1fr; }
+    .bar nav a:not(.gh) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#"><img src="assets/logo.png" alt=""><span>Paper<b>Lamp</b></span></a>
+    <nav>
+      <a href="#features">Tính năng</a>
+      <a href="#download">Tải về</a>
+      <a class="gh" href="https://github.com/duyviet2101/paperlamp" rel="noopener">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.530-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.650 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <span class="eyebrow">Miễn phí · Mã nguồn mở · Chạy trên máy bạn</span>
+      <h1>Đọc bài báo khoa học <em>song ngữ Anh – Việt</em>, ngay cạnh trang PDF gốc</h1>
+      <p class="lead">PaperLamp dịch cả bài báo sang tiếng Việt mà vẫn giữ công thức, hình, bảng và trích dẫn. Bạn đọc bản dịch bên trái, đối chiếu PDF gốc bên phải, hỏi AI ngay trên trang và ghi chú vào thư viện của riêng mình.</p>
+      <div class="cta">
+        <a class="btn primary" id="heroDownload" href="https://github.com/duyviet2101/paperlamp/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span><span id="heroLabel">Tải PaperLamp</span><small id="heroSub">macOS · Windows · Linux</small></span>
+        </a>
+        <a class="btn ghost" href="#download">Các bản khác</a>
+      </div>
+      <p class="meta" id="heroMeta"></p>
+    </div>
+    <div class="lamp"><img src="assets/logo.png" alt="Biểu tượng PaperLamp: bóng đèn gấp giấy"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="shot"><img src="assets/reader.jpg" width="1440" height="900" alt="Trình đọc PaperLamp: bản dịch tiếng Việt bên trái, trang PDF gốc bên phải, đoạn đang đọc được tô sáng trên PDF"></div>
+    <p class="caption">Bản dịch tiếng Việt bên trái, PDF gốc bên phải. Đoạn đang đọc được tô sáng trên trang gốc.</p>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Mọi thứ để đọc một bài báo cho kỹ</h2>
+        <p>Không chỉ là dịch máy: PaperLamp hiểu cấu trúc bài báo nên bản dịch vẫn đọc được như một bài báo.</p>
+      </div>
+      <div class="grid">
+        <div class="feat">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg></div>
+          <h3>Dịch cả bài sang tiếng Việt</h3>
+          <p>Giữ công thức, hình, bảng, chú thích và trích dẫn. Tự kiểm tra câu bị cắt ngang giữa hai trang và dịch bổ sung đúng câu đó.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/></svg></div>
+          <h3>Đối chiếu với PDF gốc</h3>
+          <p>Xem bản dịch, bản gốc hoặc song ngữ. Cuộn đến đâu, PDF bám theo và tô sáng đúng đoạn tương ứng.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+          <h3>Hỏi AI ngay trên trang</h3>
+          <p>Bôi đen một đoạn để hỏi, hoặc hỏi cả thư viện. Câu trả lời có trích dẫn, bấm vào là mở đúng bài, đúng đoạn.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+          <h3>Ghi chú, tô sáng, viết tay</h3>
+          <p>Tô sáng, ghi chú bên lề, nhãn dán, viết tay trên trang. Xuất ra HTML ngoại tuyến để gửi cho người khác.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></div>
+          <h3>Thư viện của riêng bạn</h3>
+          <p>Nhập PDF, link arXiv/DOI, bài web, hoặc bài được trích dẫn chỉ với một lần bấm. Thư mục theo dõi tự nhập PDF mới; AI gợi ý danh mục.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <h3>Dữ liệu nằm trên máy bạn</h3>
+          <p>Bài báo, bản dịch và ghi chú lưu trong thư mục trên máy. Dùng API key của bạn (OpenAI, Gemini, Claude, DeepSeek…) hoặc Claude Code / Codex CLI.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:0">
+    <div class="wrap split">
+      <div>
+        <h2 style="font-size:clamp(24px,2.6vw,30px)">Thư viện gọn gàng, tiêu đề gốc luôn ở trên</h2>
+        <ul>
+          <li>Tiêu đề gốc hiện lớn, tiêu đề dịch là dòng phụ bên dưới.</li>
+          <li>Thư mục, trạng thái đọc, gắn sao, tìm theo tiêu đề, tác giả, tóm tắt.</li>
+          <li>Theo dõi tiến độ dịch của từng bài, dịch tiếp bất cứ lúc nào.</li>
+        </ul>
+      </div>
+      <div class="shot" style="margin:0"><img src="assets/library.jpg" width="1440" height="440" loading="lazy" alt="Thư viện PaperLamp với danh sách bài báo, tiêu đề gốc và tiêu đề tiếng Việt"></div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Tải PaperLamp</h2>
+        <p id="dlIntro">Bản mới nhất lấy trực tiếp từ GitHub Releases.</p>
+      </div>
+      <div class="dl-grid">
+        <div class="dl" data-os="mac">
+          <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.730-1.350-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.87-.76-1.47.02-2.83.86-3.59 2.18-1.53 2.66-.39 6.6 1.1 8.75.73 1.05 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.4 1.2-2.46-.03-.01-2.3-.88-2.32-3.5ZM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.68-.92 2.68.97.07 1.96-.5 2.56-1.23Z"/></svg>macOS <span class="tag" hidden>Máy của bạn</span></div>
+          <p class="sub">Apple Silicon (M1 trở lên) · tệp .dmg</p>
+          <a class="btn primary disabled" href="#">Đang tải thông tin…</a>
+        </div>
+        <div class="dl" data-os="win">
+          <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.48 10.36 4.5v7.1H3V5.48Zm0 13.04 7.36 1.02v-7.03H3v6.01Zm8.17 1.12L21 21V12.5h-9.83v7.14Zm0-15.28v7.24H21V3l-9.83 1.36Z"/></svg>Windows <span class="tag" hidden>Máy của bạn</span></div>
+          <p class="sub">Windows 10/11 · 64-bit · bộ cài .exe</p>
+          <a class="btn primary disabled" href="#">Đang tải thông tin…</a>
+        </div>
+        <div class="dl" data-os="linux">
+          <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5 2c-2.3 0-3.6 1.9-3.6 4.3 0 1.3.3 2.3-.5 3.6-.9 1.4-2.6 3.3-2.9 5.6-.1.9.1 1.6.4 2.1-.5.3-1.4.6-1.6 1.3-.3.9.6 1.3 1.6 1.6 1 .3 2 .5 2.7 1.1.8.6 2 .5 2.6-.2.4.1 1.3.1 1.8 0 .6.7 1.8.8 2.6.2.7-.6 1.7-.8 2.7-1.1 1-.3 1.9-.7 1.6-1.6-.2-.7-1.1-1-1.6-1.3.3-.5.5-1.2.4-2.1-.3-2.3-2-4.2-2.9-5.6-.8-1.3-.5-2.3-.5-3.6C16.1 3.9 14.8 2 12.5 2Z"/></svg>Linux <span class="tag" hidden>Máy của bạn</span></div>
+          <p class="sub">x86-64 · AppImage, chạy trên đa số bản phân phối</p>
+          <a class="btn primary disabled" href="#">Đang tải thông tin…</a>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note">
+          <h3>Mở lần đầu trên macOS</h3>
+          Ứng dụng chưa được Apple ký số. Nếu macOS chặn, vào <b>System Settings → Privacy &amp; Security</b> và bấm <b>Open Anyway</b>, hoặc chạy lệnh sau trong Terminal:
+          <pre><code>xattr -cr /Applications/PaperLamp.app</code><button type="button" data-copy>Chép</button></pre>
+        </div>
+        <div class="note">
+          <h3>Mở lần đầu trên Windows</h3>
+          Nếu SmartScreen hiện “Windows protected your PC”, bấm <b>More info → Run anyway</b>. Bộ cài có tiếng Việt và cho chọn thư mục cài đặt.
+        </div>
+        <div class="note">
+          <h3>Chạy trên Linux</h3>
+          <pre><code>chmod +x PaperLamp-*.AppImage
+./PaperLamp-*.AppImage</code><button type="button" data-copy>Chép</button></pre>
+          Ubuntu 22.04+ có thể cần cài <code>libfuse2</code> (24.04: <code>libfuse2t64</code>).
+        </div>
+      </div>
+      <p class="older">Bản cũ hơn và ghi chú phát hành: <a href="https://github.com/duyviet2101/paperlamp/releases">GitHub Releases</a>. Muốn tự build? Xem <a href="https://github.com/duyviet2101/paperlamp#cài-từ-mã-nguồn-macos">hướng dẫn trong README</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>PaperLamp là bản tùy biến cho người Việt của <a href="https://github.com/YuriyLin/PaperRead">PaperRead</a>, vốn phát triển từ <a href="https://github.com/Edwardxlai/easyread">EasyRead</a>. Giấy phép MIT.</div>
+    <div><a href="https://github.com/duyviet2101/paperlamp/issues">Báo lỗi / góp ý</a></div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const REPO = "duyviet2101/paperlamp";
+  const RELEASES = "https://github.com/" + REPO + "/releases/latest";
+  const OS_NAME = { mac: "macOS", win: "Windows", linux: "Linux" };
+  const PICK = {
+    mac: (n) => /\.dmg$/i.test(n),
+    win: (n) => /\.exe$/i.test(n),
+    linux: (n) => /\.AppImage$/i.test(n),
+  };
+
+  function detectOS() {
+    const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "").toLowerCase();
+    const ua = navigator.userAgent.toLowerCase();
+    if (/iphone|ipad|android/.test(ua)) return null;  // mobile: no desktop build to offer
+    if (p.includes("mac") || ua.includes("mac os")) return "mac";
+    if (p.includes("win") || ua.includes("windows")) return "win";
+    if (p.includes("linux") || ua.includes("linux")) return "linux";
+    return null;
+  }
+  const size = (b) => (b / 1048576).toFixed(0) + " MB";
+  const date = (s) => new Date(s).toLocaleDateString("vi-VN", { day: "numeric", month: "numeric", year: "numeric" });
+
+  const mine = detectOS();
+  if (mine) {
+    const card = document.querySelector('.dl[data-os="' + mine + '"]');
+    card.classList.add("mine");
+    card.querySelector(".tag").hidden = false;
+  }
+
+  function fallback() {
+    document.querySelectorAll(".dl .btn").forEach((a) => {
+      a.classList.remove("disabled");
+      a.href = RELEASES;
+      a.textContent = "Mở trang Releases";
+    });
+    document.getElementById("heroMeta").textContent = "";
+  }
+
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((rel) => {
+      const version = (rel.tag_name || "").replace(/^v/, "");
+      const assets = rel.assets || [];
+      document.getElementById("dlIntro").textContent =
+        "Phiên bản " + version + " · phát hành ngày " + date(rel.published_at) + ".";
+      for (const os of Object.keys(PICK)) {
+        const a = assets.find((x) => PICK[os](x.name));
+        const btn = document.querySelector('.dl[data-os="' + os + '"] .btn');
+        btn.classList.remove("disabled");
+        if (a) {
+          btn.href = a.browser_download_url;
+          btn.textContent = "Tải về · " + size(a.size);
+          btn.title = a.name;
+        } else {
+          btn.href = rel.html_url || RELEASES;
+          btn.textContent = "Chưa có bản này · xem Releases";
+        }
+      }
+      const heroAsset = mine && assets.find((x) => PICK[mine](x.name));
+      if (heroAsset) {
+        const hero = document.getElementById("heroDownload");
+        hero.href = heroAsset.browser_download_url;
+        document.getElementById("heroLabel").textContent = "Tải cho " + OS_NAME[mine];
+        document.getElementById("heroSub").textContent = "Phiên bản " + version + " · " + size(heroAsset.size);
+        document.getElementById("heroMeta").innerHTML = 'Không dùng ' + OS_NAME[mine] + '? <a href="#download">Chọn hệ điều hành khác</a>.';
+      } else {
+        document.getElementById("heroDownload").href = "#download";
+        document.getElementById("heroSub").textContent = "Phiên bản " + version;
+      }
+    })
+    .catch(fallback);
+
+  document.querySelectorAll("[data-copy]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const text = b.parentElement.querySelector("code").textContent;
+      navigator.clipboard.writeText(text).then(() => { b.textContent = "Đã chép"; setTimeout(() => (b.textContent = "Chép"), 1500); });
+    });
+  });
+
+  const top = document.getElementById("top");
+  addEventListener("scroll", () => top.classList.toggle("scrolled", scrollY > 8), { passive: true });
+})();
+</script>
+</body>
+</html>
