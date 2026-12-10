@@ -89,6 +89,7 @@ class Library:
             "todo": _todo(meta.get("page_count", 0), tr),
             "parsed_blocks": len(paper.get("blocks") or []),
             "abstract": abstract,
+            "ai_indexed": item.get("ai_indexed", True), "category_review": item.get("category_review") or {},
             "meta_override": item.get("meta_override") or {},
             "tags": item.get("tags", []), "status": item.get("status", "unread"), "starred": bool(item.get("starred")),
             "archived": bool(item.get("archived")),

@@ -12,6 +12,7 @@ from .engines import Cancelled, EngineError
 from .i18n import tr
 from .library import Library
 from .log import log
+from .similar_tasks import SimilarTasks
 from .store import DataReadError, Workspace, now_iso
 
 
@@ -30,6 +31,7 @@ def engine_for(cfg: dict, model: str | None) -> dict:
 class Jobs:
     def __init__(self, lib: Library):
         self.lib = lib
+        self.similar = SimilarTasks(lib)
         self.bulk: queue.Queue[str] = queue.Queue()
         self.small: queue.Queue[dict] = queue.Queue()
         self.cancels: dict[str, threading.Event] = {}
@@ -238,6 +240,9 @@ class Jobs:
         try:
             failed = translate.translate_pages(ws, cfg, pages, cancel, report, meter, read,
                                                **({"repair_only": repair} if repair else {}))
+            if not read:
+                from .category_suggestions import after_translation
+                after_translation(self.lib, ws, cfg, cancel, pages, failed, meter)
         finally:  # 取消、出错也把已经花掉的记上
             run = meter.snapshot()
             if getattr(meter, "timing", None):
@@ -301,7 +306,7 @@ class Jobs:
 
     def busy(self) -> bool:
         """还有整篇翻译或小任务没做完（关页自动退出时要等它们）。"""
-        if self.cancels or not self.bulk.empty() or not self.small.empty():
+        if self.cancels or not self.bulk.empty() or not self.small.empty() or self.similar.busy():
             return True
         with self.lock:
             return any(j["state"] in ("queued", "running") for j in self.recent)

@@ -132,10 +132,20 @@ def inspect(body: dict) -> dict:
 
 
 def get(app, path: str):
+    if path == "/api/library/similar":
+        return {"tasks": app.jobs.similar.listing()}
     return None
 
 
 def post(app, path: str, body: dict):
+    if path == "/api/library/similar":
+        return app.jobs.similar.start(body)
+    if path == "/api/library/similar/delete":
+        return app.jobs.similar.delete(body)
+    if path == "/api/library/similar/file":
+        return app.jobs.similar.file(body)
+    if path == "/api/library/similar/recommend":
+        return app.jobs.similar.recommend(body)
     if path == "/api/library/ask":
         from . import library_search
         return library_search.answer(app.lib, body)
@@ -158,4 +168,7 @@ def post(app, path: str, body: dict):
     return None
 
 
-POST = {"/api/shutdown", "/api/library/pick-folder", "/api/library/ask"}
+POST = {
+    "/api/shutdown", "/api/library/pick-folder", "/api/library/ask",
+    "/api/library/similar", "/api/library/similar/delete", "/api/library/similar/file", "/api/library/similar/recommend",
+}

@@ -634,6 +634,14 @@ class Handler(BaseHTTPRequestHandler):
             if action == "chat-export":
                 from .chat_markdown import export
                 return self._json(200, export(ws, body))
+            if action == "match-category":
+                from . import category_match
+                return self._json(200, category_match.analyze(ws, body))
+            if action in ("suggest-categories", "review-categories"):
+                from . import category_suggestions
+                if action == "suggest-categories":
+                    return self._json(200, category_suggestions.suggest(lib, ws))
+                return self._json(200, category_suggestions.resolve(ws, body))
             if action == "translate-selection":  # ported from EasyRead PR #117
                 from . import selection
                 try:
