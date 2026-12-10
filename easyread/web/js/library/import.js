@@ -19,11 +19,15 @@
     return p;
   };
   const savePref = (p) => PR.ls.set("easyread-import", Object.assign(pref(), p));
+  function defaultAfter(p) {
+    if (L.engine === "none") return "none";
+    return L.tag && L.folderAutoTranslate?.(L.tag) && p.after === "none" ? "translate" : p.after;
+  }
 
   PR.openImport = function (ref) {
     const p = pref();
     const off = L.engine === "none";
-    const after = off ? "none" : p.after;
+    const after = defaultAfter(p);
     dlg.querySelector(".dialog").innerHTML =
       "<h2>" + PR.t("导入论文或博客") + "</h2>" +
       '<div class="dropzone" id="pick">' + PR.icon("upload") + '<div class="big">' + PR.t("选择 PDF，或拖到这里") + '</div><div class="hint">' + PR.t("可以一次选多个；同一个文件不会重复导入") + "</div></div>" +
@@ -67,7 +71,8 @@
   const close = () => dlg.classList.remove("open");
   function opts() {
     const p = pref();
-    const after = L.engine === "none" ? "none" : p.after;
+    const activeBtn = PR.$("#afterSeg .on", dlg);
+    const after = L.engine === "none" ? "none" : (dlg.classList.contains("open") && activeBtn ? activeBtn.dataset.after : defaultAfter(p));
     const from = Math.max(1, +p.from || 1), to = Math.max(1, +p.to || from);
     const scope = p.scope === "range" ? "range:" + Math.min(from, to) + "-" + Math.max(from, to) : p.scope;
     const sel = PR.$("#impModel"), tgt = PR.$("#impTarget");  // 拖进来导入时对话框没开，用设置里的译文语言
@@ -133,11 +138,12 @@
       if (!pick) return;
       if (pick === true) o = Object.assign(o, { translate: false, read: false, model: "", target: "" });
     }
+    const activeCat = L.tag || "";
     let last = null;
     for (const [k, f] of pdfs.entries()) {
       PR.toast(PR.t("正在导入 {i}/{n}：{name}", { i: k + 1, n: pdfs.length, name: PR.esc(f.name) }), null, 60000);
       try {
-        const r = await PR.api("/api/import?translate=" + (o.translate ? 1 : 0) + "&read=" + (o.read ? 1 : 0) + "&model=" + encodeURIComponent(o.model) + "&target=" + encodeURIComponent(o.target) + "&scope=" + encodeURIComponent(o.scope) + "&keep_filename=" + keepFilename + "&name=" + encodeURIComponent(f.name), { method: "POST", body: f });
+        const r = await PR.api("/api/import?translate=" + (o.translate ? 1 : 0) + "&read=" + (o.read ? 1 : 0) + "&model=" + encodeURIComponent(o.model) + "&target=" + encodeURIComponent(o.target) + "&scope=" + encodeURIComponent(o.scope) + "&keep_filename=" + keepFilename + "&category=" + encodeURIComponent(activeCat) + "&name=" + encodeURIComponent(f.name), { method: "POST", body: f });
         last = r.id;
         if (!r.new) PR.toast(r.queued ? PR.t("《{name}》已重新加入准备队列", { name: PR.esc(f.name) }) : PR.t("《{name}》已经在库里了", { name: PR.esc(f.name) }));
       } catch (e) { PR.toast(PR.t("导入失败：{msg}", { msg: PR.esc(e.message) })); }
@@ -156,7 +162,7 @@
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> ' + PR.t("查找中"); }
     else PR.toast('<span class="spin"></span> ' + PR.t("正在查找并下载 {ref}", { ref: PR.esc(ref) }), null, 60000);
     try {
-      const r = await PR.api("/api/import-url", { method: "POST", body: { ref, kind, translate: o.translate, read: o.read, model: o.model, scope: o.scope, target: o.target } });
+      const r = await PR.api("/api/import-url", { method: "POST", body: { ref, kind, category: L.tag || "", translate: o.translate, read: o.read, model: o.model, scope: o.scope, target: o.target } });
       close();
       await L.load();
       L.select(r.id);

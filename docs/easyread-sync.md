@@ -79,8 +79,18 @@ after this marker; review them, port what is useful, then move the marker.
 | `83758aa` | Ported | Criteria-based screening endpoint (`category_match.py`, `/api/p/<id>/match-category`) with verbatim original-text quote verification and atomic `add_category` patch in `store.py`. |
 | `df6d80a` | Ported | Durable similar-paper screening and smart filing (`similar_papers.py`, `similar_tasks.py`, `/api/library/similar*`, `category-picker.js`, `category-match.js`, `#categoryMatch` dialog, library toolbar/sidebar/detail entries). |
 | `1571233` | Partially ported (smart filing) | On-demand `/api/library/similar/recommend` folder name suggestion and category picker refinements. PDF follow and Codex catalog were ported in Batches 4–5; library zoom stays outside this batch. |
-| `ff7bec6` | Partially ported | Lightweight detail category chips with tag icon and remove button, `添加分类` menu trigger, and unified category wording in `category-match.js`. Linked-folder icons stay outside this batch (no watched folders yet). |
+| `ff7bec6` | Ported | Lightweight detail category chips with tag/folder icon distinction, `添加分类` menu trigger, and unified category wording in `category-match.js` (linked-folder icons completed in Batch 8). |
 | `869f302` | Ported | Language-neutral `"+ "` prefix for creating a new category in `category-picker.js`. |
+
+### Batch 8: Watched folders (`port/easyread-batch8`)
+
+| Commit | Status | Notes |
+| --- | --- | --- |
+| `b922226` | Partially ported (watched folders) | Persistent `FolderWatch` (`bulk/folder_files.py`, `bulk/folder_watch.py`), `/api/library/project-folder`, `/api/migrate/watch`, `GET /api/library` `projects`, and `project-folders.js`. EasyRead library font-size slider stays outside this port (PaperLamp uses desktop zoom). |
+| `245b827` | Ported | Separate project scan state (`scanning` / `error` / `ready`) in `FolderWatch.projects()` and progress/error status display in `library/app.js`. |
+| `1c5b1e4` | Ported | Manage linked local folders and auto-translate directly inside library categories (`project-folders.js`, `sidebar.js`, `categories.js`). |
+| `1d72318` | Ported | Unified category settings dialog (`#folderDlg`), `#folderStatusBtn` status pill, auto-translate on join (`/api/p/<id>/item`, `/api/import`, `/api/import-url`, `/api/library/similar/file`), and `/api/library/project-category` cascade. Preserved PaperLamp's multi-level category tree, archived view, custom statuses, and Zotero sync. |
+| `5bc6e39` | Ported | First-level subfolder auto-sync (`_project_category`, `_project_subcategories`, `folder_files.first_level_dirs`), rename/delete cascade, and linked-folder vs tag icon distinction (`L.catIcon`). |
 
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 

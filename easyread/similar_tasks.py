@@ -177,7 +177,7 @@ class SimilarTasks:
                 self._save(latest, suggested_folder=name)
         return {"folder": name}
 
-    def file(self, body: dict) -> dict:
+    def file(self, body: dict, folder_watch=None) -> dict:
         key, name, picked = body.get("id"), category_name(body.get("folder")), body.get("papers")
         if not name or not isinstance(key, str) or not isinstance(picked, list):
             raise ValueError(tr("分类名称无效"))
@@ -198,6 +198,9 @@ class SimilarTasks:
             for pid in members:
                 ws = self.lib.ws(pid)
                 if ws is not None:
+                    before = set((ws.load("item") or {}).get("tags") or [])
                     ws.patch_item({"add_category": name})
+                    if name not in before and folder_watch is not None:
+                        folder_watch.maybe_translate_joined(ws, {name})
             self._save(task, state="filed")
         return {"ok": True}

@@ -26,6 +26,7 @@
     const states = (statuses && statuses.length ? statuses : DEFAULT_STATUS).filter((s) => s.id !== "paused");
     BUILTIN = [ALL].concat(states.map((s) => [s.id, PR.t(s.label), s.id === "done" ? "check" : "book", (i) => !i.archived && (i.status || "unread") === s.id]), [STARRED]);
     L.VIEWS = BUILTIN.concat(AUTO, [ARCHIVED]);
+    if (L.useProjects && L.projects) L.useProjects(L.projects);
   };
   const statusMap = () => Object.fromEntries((L.statuses && L.statuses.length ? L.statuses : DEFAULT_STATUS).map((s) => [s.id, PR.t(s.label)]));
   const RECENT_SHORT = 5, RECENT_MAX = 10;
@@ -57,9 +58,21 @@
   function catRow(c, pinnedRow, kids, open) {
     const d = pinnedRow ? 0 : T.depth(c);
     const slot = pinnedRow ? "" : foldSlot(kids, open), tree = pinnedRow ? "" : " tree";
-    if (ui.renaming === c && !pinnedRow) return '<div class="srow tree editing"' + lvl(d) + ">" + slot + PR.icon("folder", "sm") + '<input class="side-input" data-rename="' + PR.esc(c) + '" value="' + PR.esc(T.leaf(c)) + '" maxlength="' + T.MAX_NAME + '"></div>';
-    return '<div class="srow' + tree + (L.tag === c ? " on" : "") + '" data-cat="' + PR.esc(c) + '"' + (pinnedRow ? " data-pinrow" : "") + lvl(d) + ' title="' + PR.esc(T.label(c)) + '">' + slot + PR.icon("folder", "sm") +
-      '<span class="t">' + PR.esc(pinnedRow ? T.label(c) : T.leaf(c)) + '</span><span class="n">' + count((i) => !i.archived && L.inCat(i, c)) + "</span>" + more + "</div>";
+    const iconName = L.catIcon ? L.catIcon(c) : "folder";
+    const info = L.folderInfo?.(c);
+    const hasPath = Boolean(L.catHasFolder?.(c));
+    const hasAuto = Boolean(L.folderAutoTranslate?.(c));
+    if (ui.renaming === c && !pinnedRow) return '<div class="srow tree editing"' + lvl(d) + ">" + slot + PR.icon(iconName, "sm") + '<input class="side-input" data-rename="' + PR.esc(c) + '" value="' + PR.esc(T.leaf(c)) + '" maxlength="' + T.MAX_NAME + '"></div>';
+    const fIcon = hasPath ? '<span class="f-linked">' + PR.icon("folder", "sm") + "</span>" : PR.icon(iconName, "sm");
+    const badge = hasAuto ? '<span class="f-badge" title="' + PR.t("加入后自动翻译") + '">' + PR.icon("sparkle", "sm") + "</span>" : "";
+    let pathTip = info?.path || "";
+    if (!pathTip && hasPath) {
+      let cur = T.parent(c);
+      while (cur && !pathTip) { pathTip = L.folderInfo?.(cur)?.path || ""; cur = T.parent(cur); }
+    }
+    const tip = [T.label(c), pathTip, hasAuto ? PR.t("加入后自动翻译") : ""].filter(Boolean).join(" · ");
+    return '<div class="srow' + tree + (L.tag === c ? " on" : "") + '" data-cat="' + PR.esc(c) + '"' + (pinnedRow ? " data-pinrow" : "") + lvl(d) + ' title="' + PR.esc(tip) + '">' + slot + fIcon +
+      '<span class="t">' + PR.esc(pinnedRow ? T.label(c) : T.leaf(c)) + "</span>" + badge + '<span class="n">' + count((i) => !i.archived && L.inCat(i, c)) + "</span>" + more + "</div>";
   }
   const addRow = (d) => '<div class="srow tree editing"' + lvl(d) + ">" + foldSlot(false) + PR.icon("folder", "sm") + '<input class="side-input" data-new placeholder="' + (ui.addUnder ? PR.t("子分类名，回车") : PR.t("分类名，回车")) + '" maxlength="' + T.MAX_PATH + '"></div>';
   /* 自建分类的树（sidebar-tree.js）：隐藏的分类连同子分类都不画；置顶的只出现在“置顶”里 */
@@ -82,6 +95,7 @@
     const box = PR.$("#side");
     if (box.contains(document.activeElement) && document.activeElement.matches(".side-input")) return;  // 正在输入分类名
     const cats = typeof L.cats === "function" ? L.cats() : (L.side && L.side.cats ? L.side.cats : []);
+    const extraProjects = L.projectSidebar ? L.projectSidebar() : "";
     const pinnedList = (L.side && L.side.pinned) ? L.side.pinned : [];
     const pinned = pinnedList.map((key) => {
       const [t, v] = [key.slice(0, 1), key.slice(2)];
@@ -95,7 +109,7 @@
     h += '<h3>' + PR.t("分类") + '<button class="h-add" data-add title="' + PR.t("新建分类") + '">' + PR.icon("plus", "sm") + "</button></h3><div class=\"sgroup\" data-drop-zone>" +
       BUILTIN.filter(([k]) => k === "all" || (!hiddenList.includes(k) && !isPinned("v:" + k))).map((v) => viewRow(v)).join("") +
       AUTO.filter(([k, , , fn]) => count(fn) && !hiddenList.includes(k)).map((v) => viewRow(v)).join("") +
-      catTree(cats) +
+      catTree(cats) + extraProjects +
       (ui.adding && !ui.addUnder ? addRow(0) : "") +
       (!ui.adding ? '<button class="srow tree hint-row" data-add>' + foldSlot(false) + PR.icon("plus", "sm") + '<span class="t">' + (cats.length ? PR.t("新建分类") : PR.t("新建分类，把论文拖进来")) + "</span></button>" : "") +
       (!ui.adding ? '<button class="srow tree hint-row" data-category-match' + (L.loadStatus === "ready" && L.items.length ? "" : " disabled") + ">" + foldSlot(false) + PR.icon("sparkle", "sm") + '<span class="t">' + (L.smartCategoryLabel ? L.smartCategoryLabel() : PR.t("智能分类")) + "</span></button>" : "") + "</div>";
@@ -114,7 +128,10 @@
   };
 
   /* ---------- 菜单 ---------- */
-  const startAdd = (under, paper) => { ui.adding = paper || true; ui.addUnder = under || ""; L.render(); };
+  const startAdd = (under, paper, anchor) => {
+    if (L.openFolderDialog) return L.openFolderDialog({ mode: "create", parent: under || "", paperId: paper || null, anchor });
+    ui.adding = paper || true; ui.addUnder = under || ""; L.render();
+  };
   /* 移到…：放到哪个分类下面（不能是自己或自己的子分类，也不用是现在的父分类），或者移到最外层 */
   const moveTargets = (c) => (typeof L.cats === "function" ? L.cats() : (L.side && L.side.cats ? L.side.cats : [])).filter((x) => !T.under(x, c) && x !== T.parent(c));
   function moveMenu(c, where) {
@@ -131,9 +148,18 @@
     if (row.dataset.cat) {
       const c = row.dataset.cat, key = "c:" + c;
       const sibs = T.children(L.cats(), T.parent(c)), i = sibs.indexOf(c);
-      return PR.menu(where, [
+      const info = L.folderInfo?.(c);
+      const items = [
         { label: isPinned(key) ? PR.t("取消置顶") : PR.t("置顶"), icon: "pin", fn: () => L.togglePin(key) },
-        { label: PR.t("新建子分类"), icon: "plus", fn: () => startAdd(c) },
+        { label: PR.t("新建子分类"), icon: "plus", fn: () => startAdd(c, null, row) },
+      ];
+      if (L.openFolderDialog) {
+        items.push(
+          { label: info?.path ? PR.t("分类设置…") : PR.t("关联本机文件夹…"), icon: "folder", fn: () => L.openFolderDialog({ mode: "edit", category: c, anchor: row }) },
+          { label: PR.t("加入后自动翻译"), icon: "sparkle", kbd: info?.auto_translate ? "✓" : "", fn: () => L.toggleFolderTranslate(c) }
+        );
+      }
+      items.push(
         { label: PR.t("改名"), icon: "edit", fn: () => { ui.renaming = c; L.render(); } },
         { label: PR.t("移到…"), icon: "folder", disabled: !T.parent(c) && !moveTargets(c).length, fn: () => moveMenu(c, where) },
         { label: PR.t("上移"), disabled: i <= 0, fn: () => L.moveCat(c, -1) },
@@ -142,8 +168,9 @@
         "-",
         { label: PR.t("批量操作这个分类的论文"), icon: "check", fn: () => { L.tag = c; L.view = "all"; L.startPick(L.filtered().map((paper) => paper.id)); } },
         { label: PR.t("导出这个分类的引用"), icon: "copy", fn: () => PR.openCiteExport(L.items.filter((paper) => !paper.archived && L.inCat(paper, c)), T.leaf(c)) },
-        { label: PR.t("删除分类"), icon: "trash", fn: () => L.deleteCat(c) },
-      ]);
+        { label: PR.t("删除分类"), icon: "trash", danger: true, fn: () => L.deleteCat(c) }
+      );
+      return PR.menu(where, items);
     }
     if (row.dataset.paper) {
       const id = row.dataset.paper, key = "p:" + id;
@@ -157,7 +184,7 @@
   /* 论文行（列表里、详情里）用的“放进分类”菜单项：子分类缩进 */
   L.catMenuItems = function (id) {
     const it = L.byId(id);
-    return L.cats().map((c) => ({ label: ((it.tags || []).includes(c) ? "✓ " : "　 ") + "　".repeat(T.depth(c)) + T.leaf(c), icon: "folder", fn: () => L.toggleInCat(id, c) }))
+    return L.cats().map((c) => ({ label: ((it.tags || []).includes(c) ? "✓ " : "　 ") + "　".repeat(T.depth(c)) + T.leaf(c), icon: L.catIcon ? L.catIcon(c) : "folder", fn: () => L.toggleInCat(id, c) }))
       .concat({ label: PR.t("新建分类并放进去…"), icon: "plus", fn: () => startAdd("", id) });
   };
 

@@ -5,7 +5,7 @@
   "use strict";
   const L = PR.lib;
   const dlg = PR.$("#bulkDlg"), box = dlg.querySelector(".dialog");
-  const s = { source: "zotero", step: "pick", candidates: [], path: "", base: "", scan: null, status: null, tags: true, fetch: false, link: false, busy: false, sync: false };
+  const s = { source: "zotero", step: "pick", candidates: [], path: "", base: "", scan: null, status: null, tags: true, fetch: false, link: false, watch: false, busy: false, sync: false };
   let pollT = null;
 
   const esc = PR.esc;
@@ -41,14 +41,16 @@
         '<p class="hint">' + PR.t("导入后不会自动翻译，只准备原页；想读哪篇再翻译哪篇。迁移可以重复做，已经导入的只补分类，不会重复。") + "</p>";
     } else {
       h += '<div class="zt-stats">' + stat(c.with_pdf, PR.t("个 PDF，会导入")) + stat(c.collections, PR.t("个文件夹，变成分类")) + "</div>" +
+        '<label class="zt-opt"><input type="checkbox" data-zo="watch"' + (s.watch ? " checked" : "") + ">" + PR.t("自动导入新 PDF") + "</label>" +
         '<label class="zt-opt"><input type="checkbox" data-zo="keepFilename"' + (s.keepFilename ? " checked" : "") + ">" + PR.t("用原文件名作为文献库标题") + "</label>" +
         '<p class="hint">' + PR.t("文件夹的层级就是分类的层级：选的文件夹是最外层，里面的子文件夹是它的子分类。同一个 PDF 放在几个文件夹里，只导入一篇，几个分类都会有它。") + "</p>" +
         '<p class="hint">' + PR.t("导入后不会自动翻译，只准备原页；想读哪篇再翻译哪篇。可以重复导入同一个文件夹，已经导入的只补分类，不会重复。") + "</p>";
     }
     h += '<label class="zt-opt"><input type="checkbox" data-zo="link"' + (s.link ? " checked" : "") + ">" + PR.t("链接本地 PDF，不复制原文件") + "</label>" +
       '<p class="hint">' + PR.t("链接仅在能访问原路径的电脑上使用。请保留原 PDF；已有论文保留原来的存储方式、笔记和进度。") + "</p>";
-    const can = c.with_pdf || (!s.link && s.fetch && c.fetchable);
-    return h + '<div class="actions"><button class="btn" data-z="back">' + (zotero() ? PR.t("上一步") : PR.t("换个文件夹")) + '</button><button class="btn accent" data-z="start"' + (s.busy || !can ? " disabled" : "") + ">" + (zotero() ? PR.t("开始迁移") : PR.t("开始导入")) + "</button></div>";
+    const can = zotero() ? (c.with_pdf || (!s.link && s.fetch && c.fetchable)) : (c.with_pdf || s.watch || c.watch);
+    const goLabel = zotero() ? PR.t("开始迁移") : (c.watch ? (s.watch ? PR.t("保存") : PR.t("停止自动导入")) : (!c.with_pdf && s.watch ? PR.t("启用自动导入") : PR.t("开始导入")));
+    return h + '<div class="actions"><button class="btn" data-z="back">' + (zotero() ? PR.t("上一步") : PR.t("换个文件夹")) + '</button><button class="btn accent" data-z="start"' + (s.busy || !can ? " disabled" : "") + ">" + goLabel + "</button></div>";
   }
   function runHtml() {
     const st = s.status || {};
@@ -117,7 +119,7 @@
     if (await resume()) return;
     const p = await PR.pickFolder({ title: PR.t("选择要导入的文件夹") });
     if (!p) return;
-    Object.assign(s, { source: "folder", path: p, scan: null, busy: false, fetch: false, sync: false, keepFilename });
+    Object.assign(s, { source: "folder", path: p, scan: null, watch: false, busy: false, fetch: false, sync: false, keepFilename });
     scan();
   };
 
@@ -128,6 +130,10 @@
     s.busy = true; render();
     try {
       s.scan = await PR.api("/api/migrate/scan", { method: "POST", body: { source: s.source, path: s.path } });
+      if (!zotero()) {
+        s.watch = !!s.scan.watch;
+        if (s.watch) { s.link = !!s.scan.watch.link; s.keepFilename = !!s.scan.watch.keep_filename; }
+      }
       s.step = "scan"; dlg.classList.add("open");
     } catch (e) { PR.toast(PR.t("读不了：{msg}", { msg: esc(e.message) }), null, 8000); }
     s.busy = false; render();
@@ -150,6 +156,15 @@
   async function start() {
     s.busy = true; render();
     try {
+      if (!zotero() && (s.watch || s.scan?.watch)) {
+        await PR.api("/api/migrate/watch", { method: "POST", body: {
+          path: s.scan.path, enabled: s.watch, link: s.link, keep_filename: !!s.keepFilename,
+        } });
+        close(); s.busy = false; s.step = "pick";
+        PR.toast(s.watch ? PR.t("运行时会自动导入这个文件夹里的 PDF") : PR.t("已停止自动导入"));
+        L.load();
+        return;
+      }
       s.status = await PR.api("/api/migrate/start", { method: "POST", body: { source: s.source, path: s.path, tags: s.tags, fetch: s.fetch, link: s.link, keep_filename: !zotero() && !!s.keepFilename } });
       s.step = "run"; poll();
     } catch (e) { PR.toast(PR.t("没能开始：{msg}", { msg: esc(e.message) }), null, 8000); }

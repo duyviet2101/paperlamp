@@ -429,5 +429,16 @@ def set_table_block(ws: Workspace, bid: str, table: dict) -> None:
         log.exception("智慧標註來源同步失敗 %s", ws.id)
 
 
+def translation_state(paper: dict, job: dict) -> str:
+    if job.get("state") in ("queued", "running", "confirm"):
+        return "active" if job.get("type") == "translate" else "busy"
+    pages = (paper.get("meta") or {}).get("pages") or []
+    progress = paper.get("translation") or {}
+    translated = set(progress.get("done_pages", [])) - set(progress.get("en_pages", []))
+    if pages and not progress.get("boundary_pending") and all(page["n"] in translated for page in pages):
+        return "complete"
+    return "queued"
+
+
 def dumps(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, indent=1)

@@ -106,8 +106,8 @@
   };
   function apply(d, cached = false) {
     const changed = cached || L.loadStatus !== "ready" ||
-      JSON.stringify([L.items, L.engine, L.engineLabel, L.firstRun, L.version, L.trashCount, L.statuses]) !==
-      JSON.stringify([d.items, d.engine, d.engine_label, d.first_run, d.version, d.trash || 0, d.research_statuses || []]);
+      JSON.stringify([L.items, L.projects || [], L.engine, L.engineLabel, L.firstRun, L.version, L.trashCount, L.statuses]) !==
+      JSON.stringify([d.items, d.projects || [], d.engine, d.engine_label, d.first_run, d.version, d.trash || 0, d.research_statuses || []]);
     L.lastData = d;
     L.statuses = d.research_statuses || L.statuses || [];
     if (L.updateStatusViews) L.updateStatusViews(L.statuses);
@@ -120,6 +120,7 @@
     L.version = d.version;
     L.trashCount = d.trash || 0;
     L.items = d.items;
+    L.useProjects?.(d.projects || []);
     if (!cached) {
       if (PR.libraryLocationNotice) PR.libraryLocationNotice(d);
       if (PR.libraryNav && PR.libraryNav.rememberList) PR.libraryNav.rememberList(d);
@@ -131,7 +132,8 @@
   function schedule() {
     clearTimeout(pollT);
     const busy = L.items.some((i) => i.job && ["queued", "running"].includes(i.job.state));
-    pollT = setTimeout(() => L.load(), busy ? 2500 : 15000);
+    const watched = L.view.startsWith("project-") || (L.tag && L.projects?.some((p) => p.category === L.tag && p.path));
+    pollT = setTimeout(() => L.load(), busy || watched ? 2500 : 15000);
   }
 
   function filtered() {
@@ -177,7 +179,7 @@
     const tt = PR.titles(i), title = tt.main;
     const sub = tt.sub ? '<div class="t2" lang="' + tt.subLang + '">' + (PR.titleHtml ? PR.titleHtml(tt.sub) : PR.esc(tt.sub)) + "</div>" : "";
     const bits = [i.authors && PR.esc(i.authors.split(",").slice(0, 3).join(",") + (i.authors.split(",").length > 3 ? PR.t(" 等") : "")), i.year, i.venue || i.arxiv].filter(Boolean);
-    const tags = (i.tags || []).map((t) => '<span class="chip cat" title="' + PR.esc(PR.catTree ? PR.catTree.label(t) : t) + '">' + PR.icon("folder", "sm") + PR.esc(PR.catTree ? PR.catTree.leaf(t) : t) + "</span>").join("");
+    const tags = (i.tags || []).map((t) => '<span class="chip cat" title="' + PR.esc(PR.catTree ? PR.catTree.label(t) : t) + '">' + PR.icon(L.catIcon ? L.catIcon(t) : "folder", "sm") + PR.esc(PR.catTree ? PR.catTree.leaf(t) : t) + "</span>").join("");
     const thumb = i.thumb ? '<div class="thumb" style="background-image:url(' + i.thumb + ')"></div>' : '<div class="thumb blank">' + PR.icon("pdf") + "</div>";
     const notes = i.notes + i.highlights ? '<span class="stat">' + PR.icon("note", "sm") + (i.notes + i.highlights) + (i.open_questions ? " · " + PR.t("{n} 问待答", { n: i.open_questions }) : "") + "</span>" : "";
     const prog = i.progress ? '<div class="meter" title="' + PR.t("阅读进度 {p}%", { p: Math.round(i.progress * 100) }) + '"><i style="width:' + Math.round(i.progress * 100) + '%"></i></div>' : "";
@@ -194,12 +196,18 @@
     const list = filtered();
     const view = L.VIEWS.find((v) => v[0] === L.view) || L.VIEWS[0];
     PR.$("#viewTitle").textContent = L.tag ? (PR.catTree ? PR.catTree.label(L.tag) : L.tag) : L.view === "all" ? PR.t("全部论文") : view[1];
-    PR.$("#count").textContent = PR.t("{n} 篇", { n: list.length });
+    const project = L.projects?.find((p) => L.tag ? p.category === L.tag : L.view === "project-" + p.id);
+    L.renderProjectOptions?.(project);
+    const scan = project?.scan;
+    const pending = scan?.state === "scanning";
+    PR.$("#count").textContent = !list.length && !L.q && (pending || scan?.state === "error") ? "" : PR.t("{n} 篇", { n: list.length });
     PR.renderBatch && PR.renderBatch(list);
     L.renderAiActions && L.renderAiActions();
     PR.renderStopAll && PR.renderStopAll();
     const status = L.loadStatus !== "ready" && L.items.length ? '<div class="up-status" role="status">' + loadHtml() + "</div>" : "";
-    PR.$("#list").innerHTML = status + (list.length ? list.map(rowHtml).join("") : emptyHtml());
+    const notice = scan?.state === "error" ? PR.esc(scan.message) : pending ? '<span class="spin"></span> ' + PR.t("正在读取文件…") : "";
+    const projectStatus = notice ? '<div class="' + (list.length ? "up-status" : "empty-state") + '" role="status">' + notice + "</div>" : "";
+    PR.$("#list").innerHTML = status + projectStatus + (list.length ? list.map(rowHtml).join("") : projectStatus ? "" : emptyHtml());
     if (L.selected && !L.byId(L.selected)) L.select(null);
     else PR.renderDetail && PR.renderDetail();
   };
@@ -211,6 +219,7 @@
   function emptyHtml() {
     if (L.view === "archived") return '<div class="empty-state"><div class="big">' + PR.t("封存区是空的") + "</div>" + PR.t("可以將已看完或暫不需要的論文拖曳到左側「已封存」，或在選單中封存。") + "</div>";
     if (!L.items.length && L.loadStatus !== "ready") return '<div class="empty-state" role="status">' + loadHtml() + "</div>";
+    if (L.view.startsWith("project-") && !L.q) return '<div class="empty-state">' + PR.t("放入关联本机文件夹的 PDF 会自动出现在这里。") + "</div>";
     if (L.items.length) return '<div class="empty-state"><div class="big">' + PR.t("没有符合条件的论文") + "</div>" + PR.t("换个关键词或筛选试试。") + "</div>";
     const ok = L.engineReady;
     return '<div class="welcome">' + PR.logo("hero") + "<h2>" + PR.t("把英文论文，读成舒服的中文") + "</h2>" +
@@ -250,7 +259,15 @@
   };
 
   function restoreReturn() {
+    const requested = typeof URLSearchParams !== "undefined" ? new URLSearchParams(location.search || "").get("project") : null;
+    const project = requested && L.projects?.find((p) => p.id === requested || p.workspace === requested);
     const state = PR.libraryNav.restore();
+    if (!state && project) {
+      L.view = project.category ? "all" : "project-" + project.id;
+      L.tag = project.category || null;
+      L.render();
+      return;
+    }
     if (!state) return;
     L.view = L.VIEWS.some((v) => v[0] === state.view) ? state.view : "all";
     L.tag = state.tag && L.cats().includes(state.tag) ? state.tag : null;
