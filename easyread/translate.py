@@ -10,7 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from . import batch_repair, blank_pages, codeblocks, consistency, engines, figures, footnotes, front_context, langs, local_references, mineru, netcheck, numbered_listings, page_check, pdfwork, prompts, prompts_en, segments, sentences, sources, terms, timing, xrefs
-from . import instructions
+from . import instructions, sentence_repair
 from .checks import block_problems, tex_problems
 from .repair_guard import retains_content
 from .figures import normalize_figure, prepare_figures
@@ -20,8 +20,6 @@ from .paperdata import BLOCK_TYPES, add_discussion, fill_zh, merge_blocks, resto
 from .store import Workspace, now_iso
 
 _merge_lock = threading.Lock()  # 并发翻译时，并入 paper.json 和重算原页定位一次只做一个
-# 用量到顶、余额不足这类错误，后面的批次也一定失败：直接停，剩下的页记为没译，等额度恢复后一键重试
-_QUOTA = re.compile(r"session limit|usage limit|rate limit reached|insufficient_quota|余额不足|额度|接口返回 40[12]|insufficient balance|API returned 40[12]", re.I)  # i18n-ok
 _REF_LINE = re.compile(r"^\s*(\d+\.?\s*)?(references|bibliography|参考文献)\s*$", re.I | re.M)  # i18n-ok
 
 
@@ -156,6 +154,7 @@ def _normalize(data: dict, pages: list[int], taken: set[str], extract_dir=None) 
     """补页码、去掉和已有块撞车的 id、丢掉明显无效的块。"""
     if isinstance(data, list):
         data = {"blocks": data}
+    data.pop("translation", None)  # Completion and boundary state are recorded when pages are saved.
     blocks = []
     for b in data.get("blocks") or []:
         if not isinstance(b, dict) or not b.get("type"):
@@ -549,7 +548,8 @@ def _structure_in_parts(ws: Workspace, cfg: dict, page_n: int, total_pages: int,
         _collect_reference_blocks(ws, merged, [page_n])
         prepare_figures(ws.root, merged["blocks"], total_pages)
         drop = _one_references(ws, merged, [page_n])
-        merge_blocks(ws, merged, done=[page_n], replace_pages=[page_n], en_only=True, drop_ids=drop)
+        merge_blocks(ws, merged, done=[page_n], replace_pages=[page_n], en_only=True, drop_ids=drop,
+                     check_boundaries=True)
         _locate_quietly(ws)
     return True
 
@@ -571,7 +571,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
     mode = engines.image_mode(cfg)
     images = [pdfwork.engine_image(ws.root, n) for n in sorted({*batch, *peek})] if mode != "text" else []
     nxt = batch[-1] + 1
-    # 分段交界、引擎不能看图：前一段最后一批拿下一页全文补完跨页那段（后一段第一批会跳过页首续文，这里补不全就丢了）
+    # 分段交界、引擎不能看图：前一段最后一批拿下一页全文补完跨页句
     if ref_plan and nxt in ref_plan.pure_ref_pages:
         head = ""
     elif ref_plan and nxt in ref_plan.split_pages:
@@ -636,7 +636,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
         prepare_figures(ws.root, data["blocks"], total_pages)
         _unify_terms(ws, data, batch)
         drop = _one_references(ws, data, batch)
-        merge_blocks(ws, data, done=keep, replace_pages=keep, en_only=read, drop_ids=drop)
+        merge_blocks(ws, data, done=keep, replace_pages=keep, en_only=read, drop_ids=drop, check_boundaries=True)
         _save_checks(ws, data.get("checks"), batch)
         _locate_quietly(ws)
     if missing:
@@ -715,7 +715,8 @@ def _staged_single_page(ws: Workspace, cfg: dict, page_n: int, total_pages: int,
         raise
 
 
-def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, meter=None, read=False) -> dict[int, str]:
+def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, meter=None, read=False,
+                    *, repair_only=()) -> dict[int, str]:
     """翻译给定的页（已完成的页会重译并替换；只读原文整理过的页就地补译文）。report(done, total, message)；
     meter 收集 token 用量。read：只读原文，把页整理成块但不翻译。返回没做成的页 {页码: 原因}。"""
     if cancel.is_set():
@@ -742,20 +743,13 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
             pages = [n for n in pages if n not in set(pure_pages)]
 
     auto_done = len(blank) + len(local_refs_done)
-    if not pages:
-        report(auto_done, auto_done, tr("结束，全部成功"))
-        return {}
-    if auto_done:
-        original_report = report
-        report = lambda done, total, message: original_report(done + auto_done, total + auto_done, message)
-
     cfg = engines.for_translation(cfg)  # 本机 CLI 不加载用户的 MCP、多余的工具定义（问 AI 不走这里）
     paper = ws.load("paper")
     total_pages = paper.get("meta", {}).get("page_count") or 0
     en_pages = set() if read else set(paper.get("translation", {}).get("en_pages", []))
 
     mineru_ok_pages: list[int] = []
-    if mineru.is_enabled(cfg):
+    if pages and mineru.is_enabled(cfg):
         pending_mineru = [n for n in pages if n not in en_pages]
         if pending_mineru:
             try:
@@ -772,15 +766,14 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
                 if mineru_ok_pages:
                     with timing.merge_lock(meter, _merge_lock):
                         drop = _one_references(ws, mineru_data, mineru_ok_pages)
-                        merge_blocks(ws, mineru_data, done=mineru_ok_pages, replace_pages=mineru_ok_pages, en_only=True, drop_ids=drop)
+                        merge_blocks(ws, mineru_data, done=mineru_ok_pages, replace_pages=mineru_ok_pages, en_only=True,
+                                     drop_ids=drop, mineru_structure=True)
                         _locate_quietly(ws)
                     journal(ws, f"MinerU extracted structure for {len(mineru_ok_pages)} pages ({mineru.mode_label(cfg)})")
                     paper = ws.load("paper")
                     if read:
                         pages = [n for n in pages if n not in set(mineru_ok_pages)]
-                        if not pages:
-                            report(len(mineru_ok_pages), len(mineru_ok_pages), tr("结束，全部成功"))
-                            return {}
+                        auto_done += len(mineru_ok_pages)
                     else:
                         en_pages = set(paper.get("translation", {}).get("en_pages", []))
             except engines.Cancelled:
@@ -788,6 +781,18 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
             except Exception as exc:  # noqa: BLE001 —— MinerU 失敗時自動回退至內建 LLM 流程
                 log.warning("MinerU 解析失敗 %s，改用內建 LLM 流程: %s", ws.id, exc)
                 journal(ws, f"MinerU unavailable, falling back to built-in LLM pipeline: {str(exc)[:300]}")
+
+    if not pages:
+        if repair_only:
+            failed = sentence_repair.settle(ws, cfg, repair_only, cancel, meter)
+            if not failed:
+                report(auto_done, auto_done, tr("跨页句已核对"))
+            return failed
+        report(auto_done, auto_done, tr("结束，全部成功"))
+        return {}
+    if auto_done:
+        original_report = report
+        report = lambda done, total, message: original_report(done + auto_done, total + auto_done, message)
 
     size = max(1, int(cfg.get("batch_pages") or 2))
     # 分段并行：切成几段连续的页同时译，段内一批接一批（见 segments.py）
@@ -840,11 +845,11 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
             return
         with lock:
             state["active"].add(tuple(batch))
-            p = batch[0] - 1  # 上一页这次也要译、还没译好（在别的段里同时译）：跨页那段归它，这批跳过页首续文
+            p = batch[0] - 1  # 上一页还在别的段里翻译：跨页句归那一批
             skip_head = p in job_pages and p not in state["ok"] and p not in en_pages
             # 交界两边都看一眼相邻页的原页图：后一段第一批看上一页末尾，前一段最后一批看下一页开头
             q = batch[-1] + 1
-            # 下一页存在、不在本段（别的段在译，或者断点续传时已经译过、跳过了页首续文）：本批负责把跨页那段补完整
+            # 下一页存在且不在本段：本批负责补完跨页句
             owner = q <= total_pages and lane_of.get(q) != lane_of[batch[-1]] and q not in en_pages
             peek = ([p] if skip_head else []) + ([q] if owner else [])
             # 每段第一批、上一页还没有译文（同时在别的段里译，或从没译过）：给原文的前文参考
@@ -896,7 +901,7 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
                 log.warning("翻译失败 %s %s: %s", ws.id, todo, err[:300])
                 if cancel.is_set():
                     raise engines.Cancelled()
-                if _QUOTA.search(err) or netcheck.offline(err):
+                if netcheck.cannot_continue(err):
                     state["quota"] = err[:300]
                     journal(ws, "Quota exceeded or connection lost, stopping remaining pages")
                     break
@@ -920,7 +925,12 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
             f.result()  # Cancelled 在这里抛出去
     if cancel.is_set():
         raise engines.Cancelled()
-    if not read and len(batches) > 1 and not state["quota"] and state["ok"]:
+    edges = set(repair_only) | {n for p in state["ok"] for n in (p, p + 1)}
+    edges = {n for n in edges if n - 1 not in failed and n not in failed}
+    boundary_errors = sentence_repair.settle(ws, cfg, edges, cancel, meter, quota=state["quota"])
+    failed.update(boundary_errors)
+    blocked = state["quota"] or any(netcheck.cannot_continue(err) for err in boundary_errors.values())
+    if not read and len(batches) > 1 and not blocked and state["ok"]:
         try:  # 检查失败或这时取消，都不影响已经译好的内容：照常结束，不算取消
             report(state["done"], len(pages), tr("正在检查术语一致性"))
             consistency.check(ws, cfg, sorted(state["ok"]), cancel, meter, journal, _merge_lock)

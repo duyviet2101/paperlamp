@@ -61,7 +61,8 @@ def parse_pages(spec) -> list[int]:
     return out
 
 
-def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_only: bool = False, drop_ids=None) -> dict:
+def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_only: bool = False, drop_ids=None,
+                 *, check_boundaries=False, mineru_structure=False) -> dict:
     """并入一批块。同 id 整块替换；新块按 _after 或页码顺序插入。
     replace_pages：先删掉这些页上已有的块（重新翻译某几页时用）。
     en_only：这批是“只读原文”整理出来的、只有英文的块，done 的页记进 translation.en_pages；否则从 en_pages 里去掉。
@@ -135,6 +136,13 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
             pages = set(parse_pages(done))
             _record_page_saves(tr, pages)
             tr["done_pages"] = sorted(set(tr.get("done_pages", [])) | pages)
+            if check_boundaries or mineru_structure or replace_pages:
+                mineru_pages = set(tr.get("mineru_pages", [])) - pages
+                if mineru_structure:
+                    mineru_pages.update(pages)
+                if mineru_pages or "mineru_pages" in tr:
+                    tr["mineru_pages"] = sorted(mineru_pages)
+                _record_boundaries(tr, pages, check_boundaries)
             en = set(tr.get("en_pages", []))
             tr["en_pages"] = sorted(en | pages if en_only else en - pages)
             _scope(paper)
@@ -158,7 +166,9 @@ def snapshot_page(ws: Workspace, page: int) -> dict:
     return {"page": page,
             "blocks": copy.deepcopy([b for b in paper.get("blocks", []) if b.get("page") == page]),
             "done": page in (translation.get("done_pages") or []),
-            "en": page in (translation.get("en_pages") or [])}
+            "en": page in (translation.get("en_pages") or []),
+            "mineru": page in translation.get("mineru_pages", []),
+            "revision": translation.get("page_revisions", {}).get(str(page))}
 
 
 def restore_page(ws: Workspace, snap: dict) -> None:
@@ -178,6 +188,14 @@ def restore_page(ws: Workspace, snap: dict) -> None:
         translation = paper.setdefault("translation", {})
         translation["done_pages"] = toggle(translation.get("done_pages"), snap["done"])
         translation["en_pages"] = toggle(translation.get("en_pages"), snap["en"])
+        if snap["mineru"] or "mineru_pages" in translation:
+            translation["mineru_pages"] = toggle(translation.get("mineru_pages"), snap["mineru"])
+        revisions = translation.get("page_revisions", {})
+        if snap["revision"] is None:
+            revisions.pop(str(page), None)
+        else:
+            revisions[str(page)] = snap["revision"]
+        _record_boundaries(translation, {page})
         _scope(paper)
 
     ws.update("paper", apply)
@@ -188,6 +206,23 @@ def _record_page_saves(translation, pages):
     for page in pages:
         key = str(page)
         revisions[key] = revisions.get(key, 0) + 1
+
+
+def _record_boundaries(translation, pages, check=True, same_structure=False):
+    """Queue seams in the same write as their pages, using PDF-backed structure only."""
+    saved = set(translation.get("done_pages", [])) - set(translation.get("mineru_pages", []))
+    edges = {edge for page in pages for edge in (page, page + 1)}
+    eligible = {edge for edge in edges if check and edge in saved and edge - 1 in saved}
+    pending = (set(translation.get("boundary_pending", [])) - edges) | eligible
+    starts = set(translation.get("boundary_starts", []))
+    if same_structure:
+        starts.difference_update(edges - eligible)
+    else:
+        starts.difference_update(edges)
+        starts.update(edge for edge in eligible if edge not in pages or edge - 1 not in pages)
+    if pending or "boundary_pending" in translation:
+        translation["boundary_pending"] = sorted(pending)
+        translation["boundary_starts"] = sorted(starts)
 
 
 def _scope(paper: dict) -> None:
@@ -246,6 +281,7 @@ def fill_zh(ws: Workspace, data: dict, pages: list[int], keys: set[str], sents: 
         translation = paper.setdefault("translation", {})
         completed = set(pages) - left
         _record_page_saves(translation, completed)
+        _record_boundaries(translation, completed, same_structure=True)
         translation["en_pages"] = sorted(set(translation.get("en_pages", [])) - completed)
         _scope(paper)
         return missing

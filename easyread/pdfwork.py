@@ -14,6 +14,7 @@ from pathlib import Path
 from statistics import median
 
 from . import float_order
+from .block_text import MARKDOWN_LINK, source_texts
 from .caption_extent import column as _column, overlap_x as _overlap_x, page_locs as _page_locs
 from .caption_extent import extend_captioned as _extend_captioned
 from .store import Workspace, write_json_atomic
@@ -175,18 +176,9 @@ def _boxes(chars, idx, a: int, b: int) -> list[list[float]]:
     return boxes
 
 
-_MD_LINK = re.compile(r"\[((?:\\.|[^\]\\\n])*)\]\([^)\s]*\)")
-
-
 def block_english(block: dict) -> str:
     """The block's original text as printed: link targets ([words](#tab:3), [words](https://…)) are not on the page."""
-    if block.get("type") == "list":
-        text = " ".join(it.get("en", "") for it in block.get("items", []))
-    elif block.get("type") in ("table", "figure"):
-        text = block.get("caption_en", "")
-    else:
-        text = block.get("en", "")
-    return _MD_LINK.sub(lambda m: m.group(1), text or "")
+    return " ".join(MARKDOWN_LINK.sub(lambda m: m.group(1), text) for text in source_texts(block))
 
 
 def locate(root: Path) -> dict:
