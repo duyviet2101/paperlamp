@@ -21,7 +21,7 @@
     render();
     dlg().classList.add("open");
     // 每次打开都问一次（后端有缓存，很快）：刚装好或更新了 Claude Code / Codex，版本号和模型名单马上跟上
-    const r = await PR.api("/api/engines").catch(() => null);
+    const r = await PR.api("/api/engines?catalog=1").catch(() => null);
     if (r && (JSON.stringify([r.found, r.models]) !== JSON.stringify([st.found, st.models]))) {
       st.found = r.found; st.models = r.models;
       if (dlg().classList.contains("open")) { sync(); render(); }
@@ -29,8 +29,8 @@
   };
   window.addEventListener("focus", async () => {
     if (!dlg().classList.contains("open")) return;
-    const r = await PR.api("/api/engines").catch(() => null);
-    if (r && JSON.stringify(r.models) !== JSON.stringify(st.models)) {
+    const r = await PR.api("/api/engines?catalog=1").catch(() => null);
+    if (r && JSON.stringify([r.models, r.found]) !== JSON.stringify([st.models, st.found])) {
       sync(); st.models = r.models; st.found = r.found; render();
     }
   });

@@ -40,6 +40,22 @@ after this marker; review them, port what is useful, then move the marker.
 | `d3db5e0` | Partially ported | Figure PNG and structured-table TSV copy/save use PaperLamp's crops, table data and existing desktop save bridge. Figure and table placeholders lack exportable pixels or cells. Desktop zoom uses the window-state file. Movable sidebar, version bump and release notes were skipped. |
 | `3c9f990` | Partially ported | Long server-hosted papers load incrementally on open. The bundled Windows backend changes in `scripts/build_backend.py` are deferred. |
 
+## Batch 5
+
+| EasyRead | Status | Scope |
+|---|---|---|
+| `4411215` | Partially ported | Focused Ask AI context and optional filename display titles for PDF and folder imports. Uses the existing import dialogs and keeps Zotero sync behavior. Preview and settings restyles, reader dock changes, and extra CLI wiring were skipped. |
+| `a0f7191` | Ported in net state | Saved personal templates, API validation and historical template names. The initial create-only menu was superseded by `79dfb69`. |
+| `83d3054` | Reviewed in net state | The reverted Settings-based answer prompt editor was excluded. Reader templates follow `79dfb69`. |
+| `79dfb69` | Ported | Reader template menu and manager with create, edit and delete. PaperLamp keeps its language-aware built-in modes and prompt preferences. |
+| `3b34468` | Ported | Inspect built-in instructions for the current paper and copy them into a personal template. |
+| `761ed6f` | Ported | Standard answers lead with the reader's question and ground claims in paper evidence. |
+| `9da04a0` | Ported | Separate literal translation keys for the new and edit template titles. |
+| `c273bb2` | Ported | Codex can inspect the current paper and extracted text with read-only commands. Uses PaperLamp's existing read-only sandbox and leaves OpenAI-compatible tools in place. |
+| `1571233` | Partially ported | Codex model catalog refresh, cached fallback, and Settings labels. Batch 4 covered continuous PDF follow. Library zoom and smart filing were outside this batch. |
+| `676e147` | Partially ported | Cited library search with an incremental passage index and a control in the existing library UI. Reader pane redesign, release changes, and maintenance tooling were outside scope. |
+| `700a3a0` | Partially ported | Reader paper picker, cross-paper evidence, and citations stored with each answer. Reuses PaperLamp's reader links, API stream, and attachment handling. Fonts, folder watching, and smart filing were outside scope. |
+
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 
 #144 bold/italic + internal links (`emphasis.py`, `xrefs.py`), #92 math delimiter checks, #97 PDF text selection,

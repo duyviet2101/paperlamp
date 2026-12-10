@@ -51,7 +51,7 @@
         (showQuote ? '<div class="quote">' + PR.t("「{q}」", { q: PR.md(d.quote, { cite: false, xref: false }) }) + "</div>" : "") +
         (d.title ? '<div class="ttl">' + PR.md(d.title, { xref: false }) + "</div>" : "") +
         (d.q ? '<div class="q">' + PR.md(d.q) + "</div>" : "") +
-        '<div class="body">' + PR.mdBlocks(d.body) + "</div>" +
+        '<div class="body">' + (d.sources ? PR.citedMarkdown(d.body, d.sources) : PR.mdBlocks(d.body)) + "</div>" +
         (PR.store.mode !== "server" ? "" : '<div class="acts">' + (d.reply_to && (S.reader.notes || {})[d.reply_to] && PR.canChat && PR.canChat() ? '<button data-a="regen">' + PR.t("重新回答") + "</button>" : "") +
         '<button data-a="adel">' + PR.t("删除") + "</button></div>") + "</div>";
     }

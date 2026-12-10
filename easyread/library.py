@@ -12,6 +12,7 @@ from pathlib import Path
 from . import page_check, sources
 from .i18n import tr
 from .log import log
+from .passage_search import PassageIndex
 from .store import SCHEMA, DataReadError, Workspace, dir_lock, empty_discussion, empty_reader, now_iso, read_json, write_json_atomic
 
 
@@ -24,6 +25,7 @@ class Library:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.passage_index = PassageIndex()
 
     def ws(self, pid: str) -> Workspace | None:
         if not re.fullmatch(r"[A-Za-z0-9_\-]{4,64}", pid or ""):
@@ -70,7 +72,7 @@ class Library:
                         break
         abstract = "\n".join(abs_parts) or meta.get("abstract_en", "")
         return {
-            "id": ws.id,
+            "id": ws.id, "display_title": meta.get("display_title", ""),
             "title_zh": meta.get("title_zh", ""), "title_en": meta.get("title_en", ""), "short_zh": meta.get("short_zh", ""), "target": meta.get("target", ""),
             "authors": meta.get("authors", ""), "affiliation": meta.get("affiliation", ""),
             "year": meta.get("year") or _year(meta.get("date", "")), "date": meta.get("date", ""),
@@ -110,20 +112,20 @@ class Library:
         return items
 
     # ---------- 导入 ----------
-    def create_from_pdf(self, data: bytes, filename: str, meta: dict | None = None) -> tuple[Workspace, bool]:
+    def create_from_pdf(self, data: bytes, filename: str, meta: dict | None = None, *, keep_filename: bool = False) -> tuple[Workspace, bool]:
         """建目录、落 PDF 和空数据文件。渲染原页、抽文字放到后台任务里做。返回 (目录, 是否新建)。"""
         if not data.startswith(b"%PDF"):
             raise ValueError(tr("不是 PDF 文件"))
         digest = sha256_bytes(data)
-        return self._create_pdf(digest, filename, meta, data=data)
+        return self._create_pdf(digest, filename, meta, data=data, keep_filename=keep_filename)
 
-    def import_pdf_path(self, source: str | Path, meta: dict | None = None, *, link: bool = False) -> tuple[Workspace, bool]:
+    def import_pdf_path(self, source: str | Path, meta: dict | None = None, *, link: bool = False, keep_filename: bool = False) -> tuple[Workspace, bool]:
         """Import a local PDF. Duplicate imports never change existing storage."""
         if not link:
             source = Path(source).expanduser()
-            return self.create_from_pdf(source.read_bytes(), source.name, meta)
+            return self.create_from_pdf(source.read_bytes(), source.name, meta, keep_filename=keep_filename)
         source, digest = self._linked_pdf(source)
-        return self._create_pdf(digest, source.name, meta, linked=source)
+        return self._create_pdf(digest, source.name, meta, linked=source, keep_filename=keep_filename)
 
     def _linked_pdf(self, source: str | Path) -> tuple[Path, str]:
         if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", str(source)):
@@ -164,30 +166,37 @@ class Library:
         return ws
 
     def _create_pdf(self, digest: str, filename: str, meta: dict | None, *, data: bytes | None = None,
-                    linked: Path | None = None) -> tuple[Workspace, bool]:
+                    linked: Path | None = None, keep_filename: bool = False) -> tuple[Workspace, bool]:
         pid = digest[:12]
         ws = Workspace(self.root / pid)
-        if (ws.root / "paper.json").exists():
+        if ws.paper_path.exists():
             return ws, False
         ws.root.mkdir(parents=True, exist_ok=True)
-        if linked is None:
-            (ws.root / "source.pdf").write_bytes(data)
-        base_meta = {"title_zh": "", "title_en": "", "authors": "", "source": filename, "source_sha256": digest, "pdf": "source.pdf"}
-        base_meta.update(meta or {})
-        base_meta.update(source_sha256=digest, pdf="source.pdf")
-        base_meta.pop("source_pdf_path", None)
-        if linked is not None:
-            base_meta["source_pdf_path"] = str(linked)
-        if not base_meta.get("title_en"):
-            base_meta["title_en"] = _pdf_title(linked or ws.root / "source.pdf") or Path(filename).stem
-        write_json_atomic(ws.paper_path, {
-            "schema": SCHEMA, "meta": base_meta,
-            "translation": {"scope": "未开始", "done_pages": [], "note": ""},  # i18n-ok 存进 paper.json
-            "glossary": [], "references": [], "blocks": [],
-        })
-        write_json_atomic(ws.discussion_path, empty_discussion())
-        write_json_atomic(ws.reader_path, empty_reader())
-        write_json_atomic(ws.item_path, {"added": now_iso(), "tags": [], "status": "unread", "starred": False})
+        with dir_lock(ws.root):
+            if ws.paper_path.exists():
+                return ws, False
+            if linked is None:
+                (ws.root / "source.pdf").write_bytes(data)
+            base_meta = {"title_zh": "", "title_en": "", "authors": "", "source": filename, "source_sha256": digest, "pdf": "source.pdf"}
+            base_meta.update(meta or {})
+            base_meta.update(source_sha256=digest, pdf="source.pdf")
+            base_meta.pop("source_pdf_path", None)
+            if linked is not None:
+                base_meta["source_pdf_path"] = str(linked)
+            if not base_meta.get("title_en"):
+                base_meta["title_en"] = _pdf_title(linked or ws.root / "source.pdf") or Path(filename).stem
+            write_json_atomic(ws.discussion_path, empty_discussion())
+            write_json_atomic(ws.reader_path, empty_reader())
+            item = {"added": now_iso(), "tags": [], "status": "unread", "starred": False}
+            if keep_filename:
+                item["meta_override"] = {"display_title": Path(filename).name}
+            write_json_atomic(ws.item_path, item)
+            # The library discovers this workspace as soon as paper.json exists.
+            write_json_atomic(ws.paper_path, {
+                "schema": SCHEMA, "meta": base_meta,
+                "translation": {"scope": "未开始", "done_pages": [], "note": ""},  # i18n-ok 存进 paper.json
+                "glossary": [], "references": [], "blocks": [],
+            })
         return ws, True
 
     def fetch(self, ref: str) -> tuple[bytes, str, dict]:

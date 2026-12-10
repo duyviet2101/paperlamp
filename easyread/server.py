@@ -8,8 +8,10 @@ import re
 import sys
 import threading
 
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import __version__, answer_styles, figures, chat, chat_models, chat_store, cli_models, config, detect, documents, engines, i18n, langs, notehelp, open_link, paperdata, pdfwork, prefs, settings_api, trash, library_api, translate_api, updates, usage, wsock, jobs_api, presets as api_presets
@@ -156,11 +158,25 @@ class Handler(BaseHTTPRequestHandler):
         text = (body.get("text") or "").strip()
         if not text:
             raise ValueError(tr("问题是空的"))
+        from . import chat_options, instructions, library_search
+        context_scope = body.get("context_scope", "paper")
+        if context_scope not in ("paper", "selection"):
+            raise ValueError(tr("无效的参考范围"))
+        scope = body.get("library_scope")
+        if scope is not None:
+            scope = library_search.validate_scope(scope)
         thread = chat_store.get(ws, body.get("thread"))
         style = answer_styles.parse(body.get("answer_style", (thread or {}).get("answer_style")))
         cfg = config.load()
+        settings = answer_styles.configured(cfg)
+        if not thread and "answer_style" not in body:
+            style = settings["default"]
+        template = next((row for row in settings["templates"] if row["id"] == style), None)
+        if answer_styles.custom_id(style) and template is None:
+            if "answer_style" in body:
+                raise ValueError(tr("该提示词已删除，请重新选择回答方式"))
+            style = answer_styles.DEFAULT
         ecfg, m = chat_models.engine_cfg(cfg, body.get("model"))
-        from . import chat_options
         options = chat_options.apply(ecfg, body.get("chat_options"))
         images = []
         model = chat_models.label(m)
@@ -171,10 +187,13 @@ class Handler(BaseHTTPRequestHandler):
         user = {"content": text, "anchor": body.get("anchor") or first.get("anchor"), "quote": (body.get("quote") or first.get("quote") or "")[:1000],
                 "note": body.get("note"), "refs": refs, "answer_style": style, "chat_options": options, "images": images}
         user["documents"] = documents.extract(body.get("documents"))
+        if scope is not None:
+            user["library_scope"] = scope
+        if template:
+            user["answer_style_name"] = template["name"]
         past = (thread or {}).get("messages", [])
         convo = [{"role": x["role"], "content": x["content"]} for x in past] + [{"role": "user", "content": text}]
-        prompt_text = chat.prompt(ws, convo, user["anchor"], user["quote"], ecfg["engine"], refs, answer_style=style)
-        prompt_text += documents.context((past + [user])[-chat.HISTORY:])
+        document_context = documents.context((past + [user])[-chat.HISTORY:])
         images = chat.receive_images(ws, body.get("images"), ecfg)
         user["images"] = images
         self.send_response(200)
@@ -186,12 +205,15 @@ class Handler(BaseHTTPRequestHandler):
         cancel = threading.Event()
         pieces: list[str] = []
         meter = usage.Meter(ecfg["engine"])
+        citations = {}
+        saved_answer = False
 
         def send(obj):
             self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
             self.wfile.flush()
         try:
             send({"model": model, "thread": tid, "answer_style": style,
+                  **({"answer_style_name": template["name"]} if template else {}),
                   "documents": [{k: f[k] for k in ("name", "truncated")} for f in user["documents"]]})
             def seen(actual):
                 chat_models.remember(m.get("model", ""), actual)
@@ -199,15 +221,40 @@ class Handler(BaseHTTPRequestHandler):
                     send({"model": chat_models.label(m)})
             attachments = chat.image_paths(ws, past + [user])
             image_options = {"images": attachments} if attachments else {}
-            for piece in chat.stream(ecfg, prompt_text, ws.root, cancel, seen, meter, **image_options):
-                pieces.append(piece)
-                send({"t": piece})
-            msg = chat_store.append(ws, tid, user, "".join(pieces), m["id"], model, meter.snapshot())
+            with (TemporaryDirectory(prefix="easyread-chat-") if scope is not None else nullcontext(ws.root)) as directory:
+                cwd = Path(directory)
+                evidence = None
+                if scope is not None:
+                    focus = {"anchor": user["anchor"], "quote": user["quote"]}
+                    selections = chat.selected_sources(ws, refs if focus in refs else [focus, *refs])
+                    query = "\n".join(dict.fromkeys([text, focus["quote"], *(ref["quote"] for ref in refs)]))
+                    result = library_search.retrieve(self.app.lib, scope, query, engines.for_translation(ecfg), cwd, meter, cancel)
+                    seen_anchors = {(source["paper"], source["anchor"]) for source in selections}
+                    result["sources"] = selections + [source for source in result["sources"]
+                                                      if (source["paper"], source["anchor"]) not in seen_anchors]
+                    citations = {key: result[key] for key in ("sources", "missing")}
+                    send(citations)
+                    evidence = library_search.evidence_prompt(result)
+                    image_options["library_scope"] = True
+                prompt_text = chat.prompt(ws, convo, user["anchor"], user["quote"], ecfg["engine"], refs, answer_style=style,
+                                          context_scope=context_scope, custom_prompt=template["prompt"] if template else "",
+                                          evidence=evidence)
+                prompt_text = instructions.apply(prompt_text, cfg, answer=True) + document_context
+                if citations and not (citations["sources"] or attachments or document_context):
+                    stream = [tr("没有找到相关段落")]
+                else:
+                    stream = chat.stream(ecfg, prompt_text, cwd, cancel, seen, meter, **image_options)
+                for piece in stream:
+                    pieces.append(piece)
+                    send({"t": piece})
+            msg = chat_store.append(ws, tid, user, "".join(pieces), m["id"], model, meter.snapshot(), **citations)
+            saved_answer = True
             send({"done": True, "id": msg["id"], "usage": msg.get("usage")})
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             cancel.set()  # 读者点了停止或关了页面
-            if pieces:
-                chat_store.append(ws, tid, {**user, "note": None}, "".join(pieces) + "\n\n" + tr("（已停止）"), m["id"], model, meter.snapshot())
+            if pieces and not saved_answer:
+                chat_store.append(ws, tid, {**user, "note": None}, "".join(pieces) + "\n\n" + tr("（已停止）"), m["id"], model,
+                                  meter.snapshot(), **citations)
         except engines.Cancelled:
             pass
         except Exception as e:  # noqa: BLE001
@@ -331,8 +378,12 @@ class Handler(BaseHTTPRequestHandler):
                                     "api_choices": api_presets.api_choices()})
         if path == "/api/engines":
             cfg = config.load()
-            found = detect.detect(cfg, fresh=parse_qs(url.query).get("fresh") == ["1"])
-            return self._json(200, {"found": found, "ready": detect.ready(cfg, found), "engine": cfg.get("engine"), "models": cli_models.listing()})
+            query = parse_qs(url.query)
+            fresh = query.get("fresh") == ["1"]
+            found = detect.detect(cfg, fresh=fresh)
+            options = cfg["codex"] if fresh or query.get("catalog") == ["1"] else None
+            return self._json(200, {"found": found, "ready": detect.ready(cfg, found), "engine": cfg.get("engine"),
+                                    "models": cli_models.listing(options, fresh)})
         if path == "/api/prefs":
             return self._json(200, prefs.load())
         if path == "/api/chat/models":
@@ -381,6 +432,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {**ws.versions(), "library_status": app.location.status})
             if action == "chat":
                 return self._json(200, {"threads": chat_store.threads(ws), **chat_models.listing(config.load()), "limits": usage.latest()})
+            if action == "answer-templates":
+                meta = ws.load("paper").get("meta")
+                return self._json(200, {style: answer_styles.builtin_prompt(style, meta) for style in answer_styles.VALUES})
             if action == "log":
                 return self._json(200, {"text": format_log_english(tail(ws.root / "job.log", 300))})
             if action == "export":
@@ -488,7 +542,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if path == "/api/import":  # 请求体就是 PDF 文件
             data = self._body()
-            ws, fresh = lib.create_from_pdf(data, q.get("name", "paper.pdf"))
+            ws, fresh = lib.create_from_pdf(data, q.get("name", "paper.pdf"), keep_filename=q.get("keep_filename") == "1")
             return self._import_result(ws, fresh, q.get("translate", "1") == "1", q.get("scope"),
                                        read=q.get("read") == "1", model=q.get("model", ""), target=q.get("target", ""))
         if path in ("/api/import-url", "/api/import-arxiv"):

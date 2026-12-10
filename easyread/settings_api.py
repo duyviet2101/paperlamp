@@ -1,12 +1,14 @@
 """设置页的保存类接口（POST）。server.py 按路径转过来，每个函数收请求体、返回要回给页面的 JSON。"""
 from __future__ import annotations
 
-from . import chat_models, config, engines, langs, mineru, openai_api
+from . import answer_styles, chat_models, config, engines, langs, mineru, openai_api
 from .i18n import tr
 
 
 def save_config(patch: dict) -> dict:
     patch.pop("library_dir", None)
+    if "answer_prompts" in patch:
+        patch["answer_prompts"] = answer_styles.validate_prompts(patch["answer_prompts"])
     if "page_cap" in patch and (type(patch["page_cap"]) is not int or patch["page_cap"] < 0):
         raise ValueError(tr("页数确认上限必须是非负整数"))
     if "translation_extra" in patch:
@@ -21,6 +23,31 @@ def save_config(patch: dict) -> dict:
     if isinstance(patch.get("mineru"), dict):
         patch["mineru"] = config.with_mineru_token(patch["mineru"])
     return {"config": config.public(config.save(patch))}
+
+
+def save_answer_template(body: dict) -> dict:
+    action, key = body.get("action", "create"), body.get("id")
+    if action not in ("create", "update", "delete") or not answer_styles.custom_id(key):
+        raise ValueError(tr("无效的回答方式"))
+    row = None if action == "delete" else answer_styles.validate_prompts({"templates": [body]})["templates"][0]
+    with config.write_lock:
+        saved = answer_styles.configured(config.load())
+        entries = {template["id"]: template for template in saved["templates"]}
+        existing = entries.get(key)
+        if existing == row:
+            return saved
+        if ((action == "create" and existing is not None) or (action == "update" and existing is None)
+                or (action != "create" and "previous" in body and body["previous"] != existing)):
+            raise ValueError(tr("模板已变更，请重新打开模板管理"))
+        if action == "delete":
+            del entries[key]
+            if saved["default"] == key:
+                saved["default"] = answer_styles.DEFAULT
+        else:
+            entries[key] = row
+        saved["templates"] = list(entries.values())
+        config.save({"answer_prompts": saved})
+        return saved
 
 
 def save_chat_models(body: dict) -> dict:
@@ -77,5 +104,6 @@ def test_mineru(body: dict) -> dict:
 
 
 POST = {"/api/config": save_config, "/api/chat/models": save_chat_models,
+        "/api/chat/templates": save_answer_template,
         "/api/config/test": test_engine, "/api/models/list": list_models,
         "/api/mineru/test": test_mineru}

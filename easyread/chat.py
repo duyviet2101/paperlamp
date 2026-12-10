@@ -21,6 +21,7 @@ from uuid import uuid4
 from . import answer_styles, engines, netcheck, openai_api, usage
 from . import glossary
 from . import langs
+from .block_text import table_text
 from .i18n import tr
 from .log import log
 from .prompts import _block_text
@@ -33,6 +34,16 @@ PAPER_BUDGET = 30000  # 简明／精读问答带上正文，长论文各段取�
 
 
 # ---------- 提示词 ----------
+def _source_text(block: dict) -> str:
+    if block.get("type") == "list":
+        return "\n".join("- " + ((item.get("en") or item.get("zh") or "") if isinstance(item, dict) else str(item))
+                         for item in block.get("items", []))
+    text = block.get("en") or block.get("caption_en") or _block_text(block)
+    if block.get("type") == "table":
+        text = "\n".join(filter(None, (text, table_text(block))))
+    return text
+
+
 def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | None = None) -> str:
     paper = ws.load("paper")
     meta = paper.get("meta", {})
@@ -43,15 +54,20 @@ def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | N
     ).strip()
     if abstract:
         lines.append("摘要：" + abstract[:1500])  # i18n-ok
-    idx = next((i for i, b in enumerate(blocks) if b.get("id") == anchor), None)
+    idx = next((i for i, b in enumerate(blocks) if anchor and b.get("id") == anchor), None)
     if idx is not None:
         h = next((b for b in reversed(blocks[:idx + 1]) if b.get("type") == "heading"), None)
         if h:
             lines.append(f"讀者正在閱讀的章節：{h.get('num', '')} {h.get('zh') or h.get('en', '')}")  # i18n-ok
-        near = blocks[max(0, idx - 3): idx + 3]
-        lines.append("附近的段落（有譯文用譯文，沒有譯文則使用原文）：\n" + "\n\n".join(f"[{b['id']}] {_block_text(b)}" for b in near))  # i18n-ok
+        selected = {anchor, *(r.get("anchor") for r in refs or [])}
+        near = [b for b in blocks[max(0, idx - 3): idx + 3] if b.get("id") not in selected]
+        if near:
+            lines.append("附近的段落：\n" + "\n\n".join(f"[{b['id']}] {_block_text(b)[:1200]}" for b in near))  # i18n-ok
         focus = blocks[idx]
-        lines.append(f"讀者指向的段落 [{focus['id']}]：\n譯文：{_block_text(focus)}\n原文：{focus.get('en') or focus.get('caption_en') or focus.get('tex', '')}")  # i18n-ok
+        source, translation = _source_text(focus), _block_text(focus)
+        lines.append(f"讀者指向的段落 [{focus['id']}]：\n{source}")  # i18n-ok
+        if translation and translation != source:
+            lines.append("譯文：" + translation)  # i18n-ok
     if quote:
         lines.append(f"讀者選取的原話：「{quote}」")  # i18n-ok
     extra = [r for r in (refs or []) if r.get("anchor") != anchor or (r.get("quote") or "") != quote]
@@ -61,7 +77,7 @@ def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | N
         for r in extra[:12]:
             b = by_id.get(r.get("anchor")) or {}
             q = (r.get("quote") or "").strip()
-            parts.append(f"[{r.get('anchor')}] " + (f"讀者選取：「{q[:800]}」\n  所在段落：" if q else "") + _block_text(b)[:1200])  # i18n-ok
+            parts.append(f"[{r.get('anchor')}] " + (f"讀者選取：「{q[:800]}」\n  所在段落：" if q else "") + _source_text(b)[:1200])  # i18n-ok
         lines.append("讀者引用了這幾處（問題可能是在問它們之間的關係）：\n" + "\n".join(parts))  # i18n-ok
     gl = glossary.valid_entries(paper.get("glossary"))  # EasyRead #147
     if gl:
@@ -75,12 +91,7 @@ def _paper_context(ws: Workspace) -> str:
     blocks = paper.get("blocks", [])
     parts = []
     for b in blocks:
-        text = b.get("en") or b.get("caption_en") or _block_text(b)
-        if b.get("type") == "list":
-            text = "\n".join("- " + (it.get("en") or it.get("zh", "")) for it in b.get("items", []))
-        elif b.get("type") == "table":
-            rows = b.get("head", []) + b.get("rows", [])
-            text += "\n" + "\n".join(" | ".join(str(cell) for cell in row) for row in rows)
+        text = _source_text(b)
         if text:
             page = f"第 {b['page']} 頁" if b.get("page") else ""  # i18n-ok
             parts.append(f"[{b.get('id', '')}] {page}\n{text}")
@@ -105,6 +116,24 @@ def _paper_context(ws: Workspace) -> str:
     if total and done is not None and len(set(done)) < total:
         label += f"（只完成整理 {len(set(done))} / {total} 頁）"  # i18n-ok
     return label + "；沒有提供的頁面和省略部分不能視為已讀：\n\n" + "\n\n".join(parts)  # i18n-ok
+
+
+def selected_sources(ws: Workspace, refs: list[dict]) -> list[dict]:
+    if not refs:
+        return []
+    paper = ws.load("paper")
+    meta = {**(paper.get("meta") or {}), **((ws.load("item") or {}).get("meta_override") or {})}
+    title = meta.get("display_title") or meta.get("title_zh") or meta.get("title_en") or ws.id
+    blocks = {b["id"]: b for b in paper.get("blocks", []) if b.get("id")}
+    selected = {}
+    for ref in refs:
+        anchor = ref["anchor"]
+        if anchor in blocks:
+            text = ref["quote"] or _source_text(blocks[anchor])[:1200]
+            if text:
+                selected.setdefault(anchor, []).append(text)
+    return [dict(paper=ws.id, title=title, anchor=anchor, text="\n".join(dict.fromkeys(texts)))
+            for anchor, texts in selected.items()]
 
 
 def _marks(ws: Workspace, colors: set[str] | None = None) -> str:
@@ -173,34 +202,44 @@ def _marks_summary(ws: Workspace) -> str:
 
 
 def prompt(ws: Workspace, messages: list[dict], anchor: str | None, quote: str, engine: str, refs: list[dict] | None = None,
-           answer_style: str = answer_styles.DEFAULT) -> str:
+           answer_style: str = answer_styles.DEFAULT, context_scope: str = "paper", custom_prompt: str = "",
+           evidence: str | None = None) -> str:
+    if context_scope not in ("paper", "selection"):
+        raise ValueError(tr("无效的参考范围"))
     answer_style = answer_styles.parse(answer_style)
     history = messages[-HISTORY:]
     convo = "\n\n".join(("讀者" if m["role"] == "user" else "你") + "：" + m["content"] for m in history[:-1])  # i18n-ok
     ask = history[-1]["content"] if history else ""
     tool = ("需要查看全文時，使用 Read 工具讀取目前目錄的 paper.json（blocks 裡是譯文和原文）；讀者的全部標記在 reader.json 的 notes 裡。\n"  # i18n-ok
             if engine == "claude" else "")
+    if engine == "codex":
+        tool = ("To verify the original text, use read-only commands such as rg or jq on paper.json and "
+                "extract/page-*.txt in the current paper directory. Do not modify files or use commands for other purposes.\n")
+    meta = ws.load("paper").get("meta") or {}
+    style = (custom_prompt + "\n\nThe reply language rule for this paper takes precedence. " + langs.reply_language_rule(meta) + "。\n"  # i18n-ok
+             if custom_prompt else answer_styles.builtin_prompt(answer_style, meta))
+    math_format = ("行內公式只使用 $TeX$，行間公式只使用 $$TeX$$。"  # i18n-ok
+                   r"不要使用 \(\) 或 \[\]，不要把公式放進反引號或程式碼區塊。"  # i18n-ok
+                   "行間公式的 $$ 必須單獨佔一行。公式內部可以換行，但不要在公式中插入空行；多行推導使用 aligned 環境。")  # i18n-ok
+    history_text = f"先前的對話：\n{convo}\n\n" if convo else ""  # i18n-ok
+    question = f"讀者目前的問題：{ask}"  # i18n-ok
+    if evidence is not None:
+        return "\n\n".join((style, math_format, evidence, history_text + question))
     want, colors = wants_marks(ask)
     marks = _marks(ws, colors) if want else _marks_summary(ws)
-    meta = ws.load("paper").get("meta") or {}
-    style = (answer_styles.ste100_instructions(meta) if answer_style == answer_styles.STE100
-             else langs.reply_language_rule(meta) + "，直接、具體，能舉例就舉例。\n")  # i18n-ok
-    if answer_style == answer_styles.XRAY:
-        style += answer_styles.XRAY_INSTRUCTIONS
-    whole = _paper_context(ws) if answer_style in answer_styles.WHOLE_PAPER else ""
+    focused = context_scope == "selection" and (anchor or refs)
+    whole = ("本輪只附上引用段落和相鄰內容。其餘正文未附入；僅依據已提供或已核對的材料回答。"  # i18n-ok
+             if focused else _paper_context(ws))
     return ("你正在陪讀者閱讀一篇學術論文，回答他邊讀邊產生的問題。\n" + style  # i18n-ok
             + "區分「論文裡寫了什麼」和「你的補充解釋」，論文裡沒有的內容不要說成是論文說的。"  # i18n-ok
-            "行內公式只使用 $TeX$，行間公式只使用 $$TeX$$。"  # i18n-ok
-            r"不要使用 \(\) 或 \[\]，不要把公式放進反引號或程式碼區塊。"  # i18n-ok
-            "行間公式的 $$ 必須單獨佔一行。公式內部可以換行，但不要在公式中插入空行；多行推導使用 aligned 環境。"  # i18n-ok
-            "保留完整的上下標、括號和單位。提到本文有編號的圖、表、公式、章節、附錄、演算法、程式碼清單時寫成連結，和論文正文一樣：[表 3](#tab:3)、[圖 2](#fig:2)、式 [(5)](#eq:4)、第 [2.1](#sec:2.1) 節、[附錄 C](#sec:C)、[演算法 1](#alg:1)、[程式碼清單 3](#lst:3)；"  # i18n-ok
+            + math_format
+            + "保留完整的上下標、括號和單位。提到本文有編號的圖、表、公式、章節、附錄、演算法、程式碼清單時寫成連結，和論文正文一樣：[表 3](#tab:3)、[圖 2](#fig:2)、式 [(5)](#eq:4)、第 [2.1](#sec:2.1) 節、[附錄 C](#sec:C)、[演算法 1](#alg:1)、[程式碼清單 3](#lst:3)；"  # i18n-ok
             "引用文獻也和正文一樣：編號式寫 [13]，作者-年份式寫 [Jimenez 等人（2024）](#cite:Jimenez-2024)，鍵照論文正文裡的寫。"  # i18n-ok
             "其他位置使用「第 4 頁那段」，不要寫 [p4-5] 這類內部編號。只輸出回答本身，不要客套，不要重複問題。\n" + tool + "\n"  # i18n-ok
             + _context(ws, anchor, quote, refs)
             + ("\n\n" + whole if whole else "")
             + ("\n\n" + marks if marks else "")
-            + (f"\n\n先前的對話：\n{convo}" if convo else "")  # i18n-ok
-            + f"\n\n讀者目前的問題：{ask}")  # i18n-ok
+            + "\n\n" + history_text + question)
 
 
 # ---------- 流式输出 ----------
@@ -261,7 +300,8 @@ def image_paths(ws: Workspace, messages: list[dict]) -> list[Path]:
     return paths[-4:]
 
 
-def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=None, meter=None, images: list[Path] | None = None) -> Iterator[str]:
+def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=None, meter=None, images: list[Path] | None = None,
+           *, library_scope: bool = False) -> Iterator[str]:
     """on_model(实际模型名)：Claude Code 开头会报它实际用的模型。meter：传了就记下这次回答的 token 用量。"""
     e = ecfg.get("engine")
     bad = netcheck.problem(ecfg)
@@ -275,9 +315,11 @@ def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=N
     if images and engines.image_mode(ecfg) == "claude":
         text += "\n\n读者附上的图片，请用读图工具查看这些本地文件：\n" + "\n".join(str(path) for path in images)  # i18n-ok
     try:
-        if e == "claude":
+        if library_scope and e != "openai":
+            yield engines.run(engines.for_translation(ecfg), text, cwd, images, cancel, meter)
+        elif e == "claude":
             yield from _stream_claude(ecfg["claude"], text, cwd, cancel, on_model, meter)
-        elif e == "openai" and openai_api.kind(ecfg["openai"]) == "chat" and cwd and (Path(cwd) / "source.pdf").exists():
+        elif e == "openai" and not library_scope and openai_api.kind(ecfg["openai"]) == "chat" and cwd and (Path(cwd) / "source.pdf").exists():
             # Like Claude Code's Read: the model opens text / page images only when it needs them.
             from . import chat_tools
             yield from openai_api.stream_tools(ecfg["openai"], text + "\n\n" + chat_tools.PROMPT_HINT, cancel, meter,

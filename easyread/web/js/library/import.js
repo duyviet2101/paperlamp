@@ -27,6 +27,7 @@
     dlg.querySelector(".dialog").innerHTML =
       "<h2>" + PR.t("导入论文") + "</h2>" +
       '<div class="dropzone" id="pick">' + PR.icon("upload") + '<div class="big">' + PR.t("选择 PDF，或拖到这里") + '</div><div class="hint">' + PR.t("可以一次选多个；同一个文件不会重复导入") + "</div></div>" +
+      '<label class="zt-opt"><input type="checkbox" id="impKeepFilename"' + (p.keepFilename ? " checked" : "") + ">" + PR.t("用原文件名作为文献库标题") + "</label>" +
       '<div class="or">' + PR.t("或者") + "</div>" +
       '<label class="field"><span>' + PR.t("链接、arXiv 编号、DOI 或论文标题") + '</span><div class="inline"><input class="input" id="arxivRef" placeholder="' + PR.t("2411.00640 · 10.18653/v1/N19-1423 · 论文网页链接 · 论文标题") + '">' +
       '<button class="btn accent" id="arxivGo">' + PR.t("导入") + "</button></div></label>" +
@@ -81,7 +82,7 @@
     if (e.target.closest("#zoteroGo")) { close(); PR.openZotero(); }
     if (e.target.closest("#zoteroSync")) { close(); PR.openZoteroSync(); }
     if (e.target.closest("#zoteroSyncSettings")) { close(); PR.openZotero(true); }
-    if (e.target.closest("#folderGo")) { close(); PR.openFolderImport(); }
+    if (e.target.closest("#folderGo")) { close(); PR.openFolderImport(!!pref().keepFilename); }
     const a = e.target.closest("[data-after]");
     if (a && !a.disabled) {
       savePref({ after: a.dataset.after });
@@ -101,7 +102,11 @@
   });
   // 译成英语（#48）：原文本来就是英文时不用翻译，提示改选“读英文原文”
   const enHint = () => { const t = PR.$("#impTarget"); PR.$("#enTargetHint").hidden = t.hidden || t.value !== "en"; };
-  dlg.addEventListener("change", (e) => { if (e.target.id === "impModel") savePref({ model: e.target.value }); if (e.target.id === "impTarget") enHint(); });
+  dlg.addEventListener("change", (e) => {
+    if (e.target.id === "impKeepFilename") savePref({ keepFilename: e.target.checked });
+    if (e.target.id === "impModel") savePref({ model: e.target.value });
+    if (e.target.id === "impTarget") enHint();
+  });
   dlg.addEventListener("input", (e) => {  // 边输边存：输完直接点“导入”也用新的页码
     if (e.target.id === "pgFrom") savePref({ from: +e.target.value || 1 });
     if (e.target.id === "pgTo") savePref({ to: +e.target.value || 1 });
@@ -114,6 +119,7 @@
     const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
     if (!pdfs.length) return PR.toast(PR.t("只支持 PDF 文件"));
     close();
+    const keepFilename = pref().keepFilename ? 1 : 0;
     let o = opts();
     if (o.translate && !(await PR.confirmMineruCloudUpload())) return;
     // 一次拖进来很多篇：默认先只导入，免得按上次的设置把额度一下子用光
@@ -130,7 +136,7 @@
     for (const [k, f] of pdfs.entries()) {
       PR.toast(PR.t("正在导入 {i}/{n}：{name}", { i: k + 1, n: pdfs.length, name: PR.esc(f.name) }), null, 60000);
       try {
-        const r = await PR.api("/api/import?translate=" + (o.translate ? 1 : 0) + "&read=" + (o.read ? 1 : 0) + "&model=" + encodeURIComponent(o.model) + "&target=" + encodeURIComponent(o.target) + "&scope=" + encodeURIComponent(o.scope) + "&name=" + encodeURIComponent(f.name), { method: "POST", body: f });
+        const r = await PR.api("/api/import?translate=" + (o.translate ? 1 : 0) + "&read=" + (o.read ? 1 : 0) + "&model=" + encodeURIComponent(o.model) + "&target=" + encodeURIComponent(o.target) + "&scope=" + encodeURIComponent(o.scope) + "&keep_filename=" + keepFilename + "&name=" + encodeURIComponent(f.name), { method: "POST", body: f });
         last = r.id;
         if (!r.new) PR.toast(r.queued ? PR.t("《{name}》已重新加入准备队列", { name: PR.esc(f.name) }) : PR.t("《{name}》已经在库里了", { name: PR.esc(f.name) }));
       } catch (e) { PR.toast(PR.t("导入失败：{msg}", { msg: PR.esc(e.message) })); }

@@ -15,13 +15,16 @@ def validate(value) -> str:
     return value.strip()
 
 
-def apply(prompt: str, cfg: dict) -> str:
+def apply(prompt: str, cfg: dict, *, answer: bool = False) -> str:
     try:
         extra = validate(cfg.get("translation_extra", ""))
     except ValueError:
         extra = ""
     if not extra:
         return prompt
+    if answer:
+        return ("User wording and terminology preferences (follow the requested reply language and evidence rules):\n"
+                + extra + "\n\n" + prompt)
     return ("User translation preferences (terminology and wording only; preserve required JSON fields, block IDs, "
             "all content, math delimiters and sentence-alignment markers; do not omit content or change the output "
             "format):\n" + extra + "\n\n" + prompt)

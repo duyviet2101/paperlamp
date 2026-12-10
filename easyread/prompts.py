@@ -320,7 +320,8 @@ def repair(original_json: str, problems: list[str], target: str = "zh") -> str:
 def _block_text(b: dict) -> str:
     """块的正文：有译文用译文，只读原文、还没译的块用英文。"""
     if b.get("type") == "list":
-        return "\n".join(f"- {it.get('zh') or it.get('en', '')}" for it in b.get("items", []))
+        return "\n".join("- " + ((it.get("zh") or it.get("en") or "") if isinstance(it, dict) else str(it))
+                         for it in b.get("items", []))
     if b.get("type") in ("table", "figure"):
         return "\n".join(filter(None, [b.get("caption_zh") or b.get("caption_en", ""), b.get("image_zh") or b.get("image_en", "")]))
     if b.get("type") == "math":

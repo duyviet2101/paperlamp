@@ -14,6 +14,10 @@
     const field = (cls, key, value, lang) => '<div class="' + cls + '" contenteditable="plaintext-only" data-meta="' + key + '" data-title-source="' + PR.esc(value || "") + '" lang="' + lang + '" spellcheck="false">' + (PR.titleHtml ? PR.titleHtml(value || "") : PR.esc(value || "")) + "</div>";
     const tr = field("%c", "title_zh", i.title_zh, i.target || "zh");
     const en = field("%c", "title_en", i.title_en, "en");
+    if (i.display_title) {
+      const display = '<div class="title-main" contenteditable="plaintext-only" data-meta="display_title" spellcheck="false">' + PR.esc(i.display_title) + "</div>";
+      return display + tr.replace("%c", "title-sub") + en.replace("%c", "title-sub");
+    }
     return PR.titles(i).main === i.title_zh && i.title_zh ? tr.replace("%c", "title-main") + en.replace("%c", "title-sub") : en.replace("%c", "title-main") + tr.replace("%c", "title-sub");
   }
 

@@ -1,20 +1,65 @@
 """“问 AI”的回答方式；和使用哪个模型分开选择。"""
 
+import re
+
+from . import langs
 from .i18n import tr
 
 DEFAULT = "standard"
 STE100 = "ste100"
 XRAY = "xray"
 VALUES = (DEFAULT, STE100, XRAY)
-WHOLE_PAPER = (STE100, XRAY)
+
+
+def custom_id(value) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"custom-[a-zA-Z0-9_-]{1,64}", value) is not None
 
 
 def parse(value=None) -> str:
     if value is None:
         return DEFAULT
-    if value not in VALUES:
-        raise ValueError(tr("回答方式只能是 standard / ste100 / xray"))
+    if value not in VALUES and not custom_id(value):
+        raise ValueError(tr("无效的回答方式"))
     return value
+
+
+def validate_prompts(settings) -> dict:
+    if not isinstance(settings, dict) or not isinstance(settings.get("templates"), list):
+        raise ValueError(tr("无效的回答方式"))
+    templates, ids = [], set()
+    for row in settings["templates"]:
+        if not isinstance(row, dict) or not custom_id(row.get("id")) or row["id"] in ids:
+            raise ValueError(tr("无效的回答方式"))
+        if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("name", "prompt")):
+            raise ValueError(tr("请填写模板名称和提示词"))
+        ids.add(row["id"])
+        templates.append({"id": row["id"], "name": row["name"].strip(), "prompt": row["prompt"].strip()})
+    default = parse(settings.get("default"))
+    if default not in VALUES and default not in ids:
+        raise ValueError(tr("无效的回答方式"))
+    return {"templates": templates, "default": default}
+
+
+def configured(cfg: dict) -> dict:
+    try:
+        return validate_prompts(cfg.get("answer_prompts"))
+    except ValueError:
+        return {"templates": [], "default": DEFAULT}
+
+
+def builtin_prompt(style: str, meta: dict | None) -> str:
+    if style == STE100:
+        return ste100_instructions(meta)
+    language = langs.reply_language_rule(meta) + "。\n"  # i18n-ok
+    return language + (XRAY_INSTRUCTIONS if style == XRAY else STANDARD_INSTRUCTIONS)
+
+
+STANDARD_INSTRUCTIONS = """直接回答讀者目前的問題。簡單問題一兩句話就夠。需要展開時，先給答案，再解釋理由。讀者指定了格式或詳略，就按要求來。
+
+讀者問「為什麼」或「怎麼做到」時，講清中間起作用的機制。解釋術語或公式時，先用一句話說清它在本文裡表示什麼，再解釋必要的符號。小例子有助於理解時再舉例，把演示用的數字和論文報告的資料區分開。
+
+涉及實驗結論或方法比較時，用最相關的原句、圖表或公式支撐判斷，說清比較對象和條件。現有材料只能說明一部分時，指出能確定什麼、哪一步仍是推測。
+"""
 
 
 # Original instructions based on ASD-STE100 Issue 9 (2025-01-15).
@@ -24,7 +69,6 @@ def parse(value=None) -> str:
 # Additional clarity principles reviewed (original Chinese instructions below):
 # https://github.com/danyuchn/asd-ste100-skill/blob/7d4a135a199a5d7447c4886bcd7ffe742a627bc9/SKILL.md
 def ste100_instructions(meta: dict | None = None) -> str:
-    from . import langs
     target = (meta or {}).get("target")
     lang_desc = langs.reply_lang(meta)
     if target == "zh-TW" or lang_desc == langs.prompt_name("zh-TW"):

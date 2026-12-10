@@ -61,6 +61,11 @@ window.PR = window.PR || {};
      否则用英文原标题，译文标题放第二行。short 是侧栏用的短标题 */
   PR.titles = function (i) {
     const tr = i.title_zh || "", en = i.title_en || "", lang = i.target || "zh";
+    if (i.display_title) {
+      const useTranslation = tr && (PR.lang === lang || !en);
+      const sub = useTranslation ? tr : en;
+      return { main: i.display_title, short: i.display_title, sub: sub === i.display_title ? "" : sub, subLang: useTranslation ? lang : "en" };
+    }
     const shortZh = (i.meta_override && i.meta_override.title_zh && !i.meta_override.short_zh)
       ? PR.deriveShortTitle(tr, true)
       : (i.short_zh || splitShort(tr, true));

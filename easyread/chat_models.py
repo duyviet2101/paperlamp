@@ -152,6 +152,7 @@ def label(m: dict) -> str:
 
 def listing(cfg: dict) -> dict:
     """给页面：名单 + 每项能不能用、来源说明。"""
+    from . import answer_styles
     from .detect import detect, needs_key
     found = detect(cfg)
     out = []
@@ -170,7 +171,8 @@ def listing(cfg: dict) -> dict:
                     "detail": (actual_of(m.get("model", "")) or m.get("model") or _claude_default()) if e == "claude"
                     else m.get("model") or (tr("{model}（跟随 Codex 默认）", model=codex_default_model()) if e == "codex" and codex_default_model() else "")})
     default = (cfg.get("chat") or {}).get("default") or (out[0]["id"] if out else "")
-    return {"models": out, "default": default, "translate": translation_id(cfg), "selection": selection_id(cfg), "presets": [{"id": p["id"], "name": p["name"], "models": p.get("models", []), "api": p.get("api", "chat")} for p in PRESETS]}
+    return {"models": out, "default": default, "answer_prompts": answer_styles.configured(cfg),
+            "translate": translation_id(cfg), "selection": selection_id(cfg), "presets": [{"id": p["id"], "name": p["name"], "models": p.get("models", []), "api": p.get("api", "chat")} for p in PRESETS]}
 
 
 def sanitize(items: list[dict]) -> list[dict]:

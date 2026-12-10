@@ -38,10 +38,11 @@ class AnswerStyleTest(unittest.TestCase):
             with self.subTest(engine=engine):
                 normal = chat.prompt(self.ws, messages, "b", "引用", engine)
                 ste = chat.prompt(self.ws, messages, "b", "引用", engine, answer_style="ste100")
-                self.assertIn("用繁體中文（臺灣用語），不可使用簡體字，直接", normal)
+                self.assertIn("用繁體中文（臺灣用語），不可使用簡體字", normal)
+                self.assertIn("直接回答讀者目前的問題", normal)
                 self.assertNotIn("本次使用 ASD-STE100", normal)
-                self.assertNotIn("目前已匯入的正文", normal)
-                self.assertNotIn("A final limitation.", normal)
+                self.assertIn("目前已匯入的正文", normal)
+                self.assertIn("A final limitation.", normal)
                 self.assertNotIn("直接、具體，能舉例就舉例", ste)
                 self.assertIn("只輸出繁體中文回答，不附英文答案", ste)
                 self.assertNotIn("## English (ASD-STE100)", ste)
@@ -160,7 +161,7 @@ class AnswerStyleTest(unittest.TestCase):
                     saved = chat_store.get(self.ws, tid)
                     self.assertEqual(saved["messages"][-1]["answer_style"], style)
                     text = stream.call_args.args[1]
-                    self.assertEqual("A final limitation." in text, style in answer_styles.WHOLE_PAPER)
+                    self.assertIn("A final limitation.", text)
                     followup = self.post({"thread": tid, "text": "Continue", "anchor": "b"})
                     self.assertEqual(followup[0]["answer_style"], style)
                     chat_store.pin(self.ws, tid, followup[-1]["id"])

@@ -136,6 +136,9 @@ def get(app, path: str):
 
 
 def post(app, path: str, body: dict):
+    if path == "/api/library/ask":
+        from . import library_search
+        return library_search.answer(app.lib, body)
     if path == "/api/library/inspect":
         return inspect(body)
     if path == "/api/library/pick-folder":  # 浏览器版：后端弹系统的选文件夹窗口
@@ -155,4 +158,4 @@ def post(app, path: str, body: dict):
     return None
 
 
-POST = {"/api/shutdown", "/api/library/pick-folder"}
+POST = {"/api/shutdown", "/api/library/pick-folder", "/api/library/ask"}

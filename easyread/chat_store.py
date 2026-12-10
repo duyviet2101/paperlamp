@@ -48,12 +48,17 @@ def new_id() -> str:
     return "t" + uuid4().hex
 
 
-def append(ws: Workspace, tid: str, user: dict, answer: str, model_id: str, model_name: str, used: dict | None = None) -> dict:
+def append(ws: Workspace, tid: str, user: dict, answer: str, model_id: str, model_name: str, used: dict | None = None,
+           *, sources: list[dict] | None = None, missing: list[str] | None = None) -> dict:
     """存一问一答；对话不存在就新建（标题取第一个问题）。回答页边笔记里的问题时，同时写成那条笔记的回复。"""
     stamp = now_iso()
     style = answer_styles.parse(user.get("answer_style"))
     msg = {"id": "m" + uuid4().hex, "role": "assistant", "content": answer, "at": stamp,
            "model": model_name, "anchor": user.get("anchor"), "note": user.get("note"), "answer_style": style}
+    if user.get("answer_style_name"):
+        msg["answer_style_name"] = user["answer_style_name"]
+    if sources is not None:
+        msg.update(sources=sources, missing=missing or [])
     if used and used.get("calls"):
         msg["usage"] = used  # 这条回答的 token 用量（usage.Meter 的快照）
 
@@ -106,6 +111,8 @@ def pin(ws: Workspace, tid: str, mid: str) -> None:
     ans, q = msgs[i], (msgs[i - 1] if i and msgs[i - 1].get("role") == "user" else {})
     blocks = {b.get("id") for b in ws.load("paper").get("blocks", [])}
     entry = {"kind": "qa", "q": q.get("content", ""), "body": ans["content"], "by": ans.get("model", "")}
+    if "sources" in ans:
+        entry.update(sources=ans["sources"], missing=ans.get("missing") or [])
     anchor = ans.get("anchor") or q.get("anchor")
     if anchor in blocks:
         entry["anchor"] = anchor
