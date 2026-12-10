@@ -1,6 +1,6 @@
 // Local build only: on launch, tell the user when the two source repositories have commits this build lacks.
 // scripts/local-update.sh writes electron/local-sync.json with the commits the build is based on:
-//   PaperRead = merge-base of the local branch and origin/main, EasyRead = the synced-through marker.
+//   PaperRead = merge-base of main and upstream/main, EasyRead = the synced-through marker.
 // The check asks GitHub's compare API (no token) and only informs; updating stays a manual step.
 // No marks file (dev run), no network, rate limit or an API error: nothing is shown.
 const fs = require("fs");

@@ -1,14 +1,16 @@
-# Local patches (branch `local/vi-en-tools`)
+# PaperLamp patches (branch `main`)
 
-This checkout tracks upstream `origin/main` (YuriyLin/PaperRead) and keeps a few local commits on top.
+PaperLamp (`origin` = duyviet2101/paperlamp) tracks `upstream/main` (YuriyLin/PaperRead) and keeps its own commits on top.
+Upstream is merged, not rebased, because `main` is published.
 Update, rebuild and reinstall the desktop app with:
 
 ```bash
 scripts/local-update.sh
 ```
 
-If the rebase stops on a conflict, resolve the files, `git add` them, then run `scripts/local-update.sh --continue`.
-A tag `local-backup-<time>` marks the state before each update, and `git rebase --abort` undoes a half-finished one.
+If the merge stops on a conflict, resolve the files, `git add` them, then run `scripts/local-update.sh --continue`.
+A tag `local-backup-<time>` marks the state before each update, and `git merge --abort` undoes a half-finished one.
+`README.md` is PaperLamp's own Vietnamese README; on a conflict keep ours. Push with `git push origin main`.
 
 ## What the patches change
 
@@ -59,7 +61,7 @@ A tag `local-backup-<time>` marks the state before each update, and `git rebase 
 
 ## Receiving updates from both repositories
 
-- **PaperRead (origin)**: `scripts/local-update.sh` rebases the local commits automatically.
+- **PaperRead (`upstream`)**: `scripts/local-update.sh` merges `upstream/main` into `main`.
 - **EasyRead**: the same script fetches it and lists the commits after the marker in `docs/easyread-sync.md`.
   For each useful one: `.venv/bin/python scripts/local_port_easyread.py <commit>` (add `--check` first), resolve
   conflicts (keep PaperRead's design where it differs), `scripts/local_port_strings.py`, run tests, commit with

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Pull upstream PaperRead, replay our local patches (branch local/vi-en-tools), test, rebuild, install.
+# Merge upstream PaperRead into PaperLamp main, test, rebuild, install.
 #
-#   scripts/local-update.sh            # fetch + rebase + test + build + install
-#   scripts/local-update.sh --continue # after resolving a rebase conflict: finish rebase, then test/build/install
+#   scripts/local-update.sh            # fetch + merge upstream + test + build + install
+#   scripts/local-update.sh --continue # after resolving a merge conflict: commit the merge, then test/build/install
 #   scripts/local-update.sh --build    # skip git, just test + build + install the current checkout
 #
 # EasyRead (Edwardxlai/easyread) cannot be merged (different layout). The script lists its new commits
 # since the marker in docs/easyread-sync.md; port useful ones with scripts/local_port_easyread.py.
 #
-# Patches are described in LOCAL_PATCHES.md. Nothing is pushed anywhere.
+# Patches are described in LOCAL_PATCHES.md. Nothing is pushed; push main to origin yourself.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BRANCH="local/vi-en-tools"
-UPSTREAM="origin/main"
+BRANCH="main"
+UPSTREAM="upstream/main"   # YuriyLin/PaperRead; origin is duyviet2101/paperlamp
 APP="/Applications/PaperRead.app"
 cd "$ROOT"
 PY="$ROOT/.venv/bin/python"
@@ -22,8 +22,8 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 git_step() {
   if [ "${1:-}" = "--continue" ]; then
-    say "Continuing rebase"
-    GIT_EDITOR=true git rebase --continue
+    say "Finishing merge"
+    GIT_EDITOR=true git commit --no-edit
     return
   fi
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -31,23 +31,26 @@ git_step() {
   fi
   git switch "$BRANCH"
   say "Fetching upstream (PaperRead) and EasyRead"
-  git fetch origin
+  git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/YuriyLin/PaperRead.git
+  git fetch upstream
   git remote get-url easyread >/dev/null 2>&1 || git remote add easyread https://github.com/Edwardxlai/easyread.git
   git fetch -q easyread || echo "(could not fetch EasyRead; skipping its report)"
   local behind
   behind=$(git rev-list --count "HEAD..$UPSTREAM")
   echo "Upstream has $behind new commit(s)."
   git tag -f "local-backup-$(date +%Y%m%d-%H%M%S)" HEAD >/dev/null
-  say "Rebasing $BRANCH onto $UPSTREAM"
-  if ! git rebase "$UPSTREAM"; then
+  say "Merging $UPSTREAM into $BRANCH"
+  # Merge, not rebase: main is published, so its history must not be rewritten.
+  if ! git merge --no-edit "$UPSTREAM"; then
     cat <<'EOF'
 
-Rebase stopped on a conflict. To resolve:
+Merge stopped on a conflict. To resolve:
   1. git status                       # see conflicted files
-  2. edit the files (for easyread/web/i18n/en.json keep BOTH sides' entries; it is a flat JSON object)
+  2. edit the files (for easyread/web/i18n/en.json keep BOTH sides' entries; it is a flat JSON object;
+     README.md is PaperLamp's own, keep ours: git checkout --ours README.md)
   3. git add <files>
   4. scripts/local-update.sh --continue
-To give up and return to the previous state:  git rebase --abort
+To give up and return to the previous state:  git merge --abort
 (A backup tag local-backup-<time> points at the pre-update commit.)
 EOF
     exit 1
