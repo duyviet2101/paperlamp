@@ -1,7 +1,7 @@
 ---
-name: 功能建議
-about: 想要哪些新功能，或哪些地方使用起來不順手
+name: Đề xuất tính năng
+about: Muốn có tính năng mới, hoặc chỗ nào dùng chưa thuận tay
 labels: enhancement
 ---
 
-<!-- 請說明想完成什麼，以及目前哪裡不方便即可 -->
+<!-- Chỉ cần mô tả bạn muốn làm gì và hiện đang vướng ở đâu -->

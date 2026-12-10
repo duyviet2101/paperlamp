@@ -1,24 +1,25 @@
 ---
-name: 回報問題
-about: 無法使用、出現錯誤或結果不正確
+name: Báo lỗi
+about: Không dùng được, báo lỗi hoặc kết quả sai
 labels: bug
 ---
 
 <!--
-下面幾項都是建議，能提供多少就寫多少，資訊越完整越容易定位問題。不想填的可以刪除。
+Các mục dưới đây chỉ là gợi ý, ghi được bao nhiêu thì ghi; càng đủ thông tin càng dễ tìm ra lỗi. Mục nào không muốn điền có thể xoá.
+Đừng dán API key hay nội dung file config.json.
 -->
 
-**遇到什麼問題**
+**Gặp lỗi gì**
 
 
-**如何重現**（執行了哪些步驟）
+**Cách tái hiện** (đã làm những bước nào)
 
 
-**你的環境**
-- 系統：Windows / macOS / Linux
-- 安裝方式：安裝包 / 原始碼（start.cmd、start.sh）/ pip
-- 版本：
-- 翻譯使用的模型：
+**Môi trường**
+- Hệ điều hành: Windows / macOS / Linux
+- Cách cài: bộ cài (.dmg / .exe / AppImage) / mã nguồn / Docker
+- Phiên bản PaperLamp:
+- Mô hình dùng để dịch:
 
-**錯誤訊息或截圖**
-<!-- 日誌位於專案目錄的 easyread.log（安裝版位於使用者目錄的 PaperRead 資料夾），貼上最後幾十行即可 -->
+**Thông báo lỗi hoặc ảnh chụp**
+<!-- Log nằm ở easyread.log trong thư mục dữ liệu (~/PaperLamp, hoặc ~/PaperRead nếu máy đã có từ trước); dán vài chục dòng cuối là đủ -->

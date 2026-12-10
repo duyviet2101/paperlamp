@@ -6,9 +6,11 @@
 
 PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://github.com/YuriyLin/PaperRead), vốn phát triển từ [EasyRead](https://github.com/Edwardxlai/easyread). Phần lớn tính năng là công sức của hai dự án gốc; PaperLamp bổ sung tiếng Việt và một số tiện ích khi đọc.
 
-> **Trạng thái:** giai đoạn đầu. Có bản cài cho macOS (Apple Silicon), Windows x64 và Linux x64 ở trang [Releases](https://github.com/duyviet2101/paperlamp/releases); bản Windows và Linux chưa được thử nhiều, gặp lỗi xin báo ở mục Issues.
+> **Trạng thái:** giai đoạn đầu. Có bản cài cho macOS (Apple Silicon), Windows x64 và Linux x64 ở trang [Releases](https://github.com/duyviet2101/paperlamp/releases) và trên [trang giới thiệu](https://duyviet2101.github.io/paperlamp/); bản Windows và Linux chưa được thử nhiều, gặp lỗi xin [báo ở đây](https://github.com/duyviet2101/paperlamp/issues).
 
-![Đọc song ngữ cạnh trang PDF gốc](docs/images/readingpage.jpg)
+![Bản dịch tiếng Việt bên trái, PDF gốc bên phải](docs/images/vi/reader.jpg)
+
+![Thư viện: tiêu đề gốc ở trên, tiêu đề dịch bên dưới](docs/images/vi/library.jpg)
 
 ## Khác gì so với PaperRead
 
@@ -88,7 +90,7 @@ uv pip install --python .venv/bin/python -e .
 .venv/bin/python -m easyread serve
 ```
 
-Hướng dẫn chung về mô hình AI, Docker và phát triển: [README tiếng Anh của PaperRead](README.en.md), [CONTRIBUTING.md](CONTRIBUTING.md).
+Muốn sửa code hoặc gửi pull request: xem [CONTRIBUTING.md](CONTRIBUTING.md). Hướng dẫn chung về mô hình AI và Docker: [README tiếng Anh của PaperRead](README.en.md).
 
 ## Dữ liệu và quyền riêng tư
 
@@ -96,7 +98,11 @@ Thư viện, bản dịch, ghi chú và cấu hình (kể cả API key) nằm tr
 
 ## Đóng góp
 
-Hoan nghênh báo lỗi, góp ý bản dịch và pull request. Lỗi thuộc phần chung của PaperRead nên báo ở [repo PaperRead](https://github.com/YuriyLin/PaperRead/issues) để mọi người cùng được sửa.
+Hoan nghênh báo lỗi, góp ý bản dịch, ý tưởng tính năng và pull request:
+
+- **Báo lỗi / góp ý:** mở [Issue trên repo PaperLamp](https://github.com/duyviet2101/paperlamp/issues/new/choose), có sẵn mẫu gợi ý cần ghi gì.
+- **Gửi code:** đọc [CONTRIBUTING.md](CONTRIBUTING.md) rồi mở pull request vào nhánh `main` của [duyviet2101/paperlamp](https://github.com/duyviet2101/paperlamp).
+- **Dịch giao diện chưa sát:** sửa trực tiếp `easyread/web/i18n/vi.json` và gửi pull request.
 
 ## Giấy phép và ghi công
 
