@@ -291,6 +291,8 @@ class Handler(BaseHTTPRequestHandler):
         if queued:
             if translate_after and not read:
                 langs.remember(ws, target)  # 导入框里选的译文语言
+            if paper.get("meta", {}).get("source_type") == "web":
+                scope = "all"
             try:
                 self.app.jobs.enqueue(ws, translate_after=translate_after, scope=scope, read=read, model=model)
             except ValueError:
@@ -417,15 +419,17 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:  # noqa: BLE001 —— 相容性同步失敗不阻斷閱讀頁
                     log.exception("智慧標註讀取時同步失敗 %s", ws.id)
                 opened = {"last_opened": now_iso()}
+                is_web = ((ws.load("paper") or {}).get("meta") or {}).get("source_type") == "web"
                 if app.location.status == "idle":
                     ws.patch_item(opened)
-                    _warm(ws.root, app.location)
-                    _refresh_layout(ws)
+                    if not is_web:
+                        _warm(ws.root, app.location)
+                        _refresh_layout(ws)
                 state = {**{n: ws.load(n) for n in ("paper", "discussion", "reader", "layout", "item", "job")},
                          "versions": ws.versions(), "token": app.token, "id": ws.id, "library_status": app.location.status,
                          "engine": config.load().get("engine")}
                 # 旧论文的图按定位框补截图；等内容和版本号都取完再开始，页面轮询到 paper 变了就会重画
-                if app.location.status == "idle" and (state["job"] or {}).get("state") not in ("queued", "running"):
+                if not is_web and app.location.status == "idle" and (state["job"] or {}).get("state") not in ("queued", "running"):
                     figures.fill_later(ws, app.location)
                 return self._json(200, state)
             if action == "versions":
@@ -449,6 +453,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/p/"):
             _, _, pid, rel = path.split("/", 3)
             ws = lib.ws(pid)
+            if ws and rel == "source.html" and ((ws.load("paper") or {}).get("meta") or {}).get("source_type") == "web":
+                return self._file(_safe(ws.root, "source.html"), ctype="text/html")
             if ws and re.fullmatch(r"extract/page-[0-9]{3,6}\.chars\.json", rel):
                 if parse_qs(url.query).get("selection") == ["2"]:
                     from .selectable_text import page_file
@@ -547,8 +553,7 @@ class Handler(BaseHTTPRequestHandler):
                                        read=q.get("read") == "1", model=q.get("model", ""), target=q.get("target", ""))
         if path in ("/api/import-url", "/api/import-arxiv"):
             body = json.loads(self._body() or b"{}")
-            data, name, meta = lib.fetch(body.get("ref", ""))  # sources.SourceError 是 ValueError，回 400
-            ws, fresh = lib.create_from_pdf(data, name, meta)
+            ws, fresh = lib.import_reference(body.get("ref", ""), body.get("kind", "auto"))
             return self._import_result(ws, fresh, bool(body.get("translate", True)), body.get("scope"),
                                        read=bool(body.get("read")), model=str(body.get("model") or ""), target=str(body.get("target") or ""))
         if path in settings_api.POST:  # 设置页：保存配置、模型名单、试一下、取模型列表

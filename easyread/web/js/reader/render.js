@@ -394,6 +394,7 @@
     for (const raw of blocks) {
       const b = raw && typeof raw === "object" ? raw : null;
       if (!b || !R[b.type]) continue;
+      if (S.paper.meta?.source_type === "web" && b.en?.trim() === S.paper.meta.title_en?.trim()) continue;
       let before = "";
       if (b.page && b.page > lastPage + 1) {
         const gap = allPages.filter((p) => p.n > lastPage && p.n < b.page && !done.has(p.n));
@@ -475,6 +476,15 @@
 
   /* 保持阅读位置不动地整页重排，并保留已测量高度与展开状态 */
   PR.rerenderKeepingPlace = function () {
+    if (PR.webContentWindow?.()) {
+      const id = PR.readingBlock();
+      const before = PR.webBlockHost(id);
+      const top = before ? PR.webRect(before).top : 0;
+      PR.renderPaper();
+      const after = PR.webBlockHost(id);
+      if (after) window.scrollBy(0, PR.webRect(after).top - top);
+      return;
+    }
     const anchor = PR.readingBlock && PR.readingBlock();
     const node = anchor && document.getElementById("b-" + anchor);
     const before = node ? node.getBoundingClientRect().top : 0;

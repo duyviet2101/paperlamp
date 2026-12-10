@@ -90,8 +90,8 @@
       box.innerHTML = '<div class="detail-head"><span>' + PR.t("论文详情") +
         '</span><button class="detail-close" data-d="close" title="' + PR.t("收起（Esc）") + '">' + PR.icon("x", "sm") +
         '</button></div><div class="detail-inner"><p class="err">' + PR.esc(i.load_error) +
-        '</p><a class="btn line" href="/p/' + i.id + '/source.pdf" target="_blank" rel="noopener">' +
-        PR.icon("pdf", "sm") + PR.t("打开原 PDF") + '</a></div>';
+        '</p><a class="btn line" href="/p/' + i.id + '/' + (i.source_type === "web" ? "source.html" : "source.pdf") + '" target="_blank" rel="noopener">' +
+        PR.icon("pdf", "sm") + (i.source_type === "web" ? PR.t("打开原网页") : PR.t("打开原 PDF")) + '</a></div>';
       return;
     }
     if (box.contains(document.activeElement) && document.activeElement.matches("[contenteditable], input")) return; // 正在编辑，不打断
@@ -108,7 +108,7 @@
       (i.archived ? '<div class="archived-banner">' + PR.icon("archive", "sm") + '<span>' + PR.t("此論文目前已封存，不會出現在閱讀看板中。") + '</span><button class="btn sm accent" data-d="unarchive">' + PR.t("恢復論文") + '</button></div>' : "") +
       '<div class="cover">' + thumb + '<div class="actions">' +
       '<a class="btn accent" href="/read/' + i.id + '">' + PR.icon("book", "sm") + readLabel + "</a>" +
-      '<a class="btn line" href="/p/' + i.id + '/source.pdf" target="_blank" rel="noopener">' + PR.icon("pdf", "sm") + PR.t("打开原 PDF") + "</a>" +
+      '<a class="btn line" href="/p/' + i.id + '/' + (i.source_type === "web" ? "source.html" : "source.pdf") + '" target="_blank" rel="noopener">' + PR.icon("pdf", "sm") + (i.source_type === "web" ? PR.t("打开原网页") : PR.t("打开原 PDF")) + "</a>" +
       '<div class="act-row"><button class="btn line" data-d="cite" title="' + PR.t("复制参考文献格式：GB/T 7714、APA、BibTeX") + '">' + PR.icon("copy", "sm") + "<span>" + PR.t("复制引用") + "</span></button>" +
       '<button class="btn icon line" data-d="star" title="' + PR.t("星标（S）") + '" style="color:' + (i.starred ? "#c9a24a" : "") + '">' + PR.icon("star", "sm").replace('class="i sm"', 'class="i sm"' + (i.starred ? ' style="fill:currentColor"' : "")) + "</button>" +
       '<button class="btn icon line' + (i.archived ? " on" : "") + '" data-d="archive" title="' + (i.archived ? PR.t("移出封存（恢復）") : PR.t("封存論文（移出看板）")) + '">' + PR.icon("archive", "sm") + "</button>" +
@@ -221,8 +221,8 @@
     }
     else if (act === "log") { const r = await PR.api("/api/p/" + i.id + "/log"); PR.showText(PR.t("翻译记录"), r.text); }
     else if (act === "pick-pages") PR.pickPages(i, d);
-    else if (act === "translate") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: {} }); PR.toast(PR.t("已开始翻译")); L.load(); }
-    else if (act === "translate-en") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { en: true } }); PR.toast(PR.t("已开始翻译，笔记和划线都保留")); L.load(); }
+    else if (act === "translate") { if (i.source_type !== "web" && PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: {} }); PR.toast(PR.t("已开始翻译")); L.load(); }
+    else if (act === "translate-en") { if (i.source_type !== "web" && PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { en: true } }); PR.toast(PR.t("已开始翻译，笔记和划线都保留")); L.load(); }
     else if (act === "read-rest") {
       try {
         if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return;
@@ -232,7 +232,7 @@
     }
   });
   async function retranslateAll(i) {
-    if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return;
+    if (i.source_type !== "web" && PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return;
     if (!(await PR.confirm({ title: PR.t("全部重新翻译？"), body: PR.t("会消耗模型额度。你改过的译文、笔记都保留。"), ok: PR.t("重新翻译") }))) return;
     await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { pages: "1-" + i.pages } });
     PR.toast(PR.t("已开始重新翻译")); L.load();
@@ -243,7 +243,7 @@
     const setStatus = (s) => () => L.patch(id, { status: s });
     const group = (label, icon, items) => ({ label, icon, kbd: "›", fn: () => PR.menu(where, items) });
     const more = [
-      { label: PR.t("打开原 PDF"), icon: "pdf", fn: () => window.open("/p/" + id + "/source.pdf") },
+      { label: (i.source_type === "web" ? PR.t("打开原网页") : PR.t("打开原 PDF")), icon: "pdf", fn: () => window.open("/p/" + id + (i.source_type === "web" ? "/source.html" : "/source.pdf")) },
       group(PR.t("切换状态…"), "book", (L.statuses || [
         { id: "unread", label: PR.t("待閱讀") }, { id: "reading", label: PR.t("閱讀中") },
         { id: "organizing", label: PR.t("待整理") }, { id: "done", label: PR.t("已完成") },

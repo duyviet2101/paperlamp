@@ -5,8 +5,9 @@
   const SKIP = ".katex-mathml, .stale-tag, button, .en-title, .num";
 
   function textNodes(root) {
+    if (Array.isArray(root)) return root.flatMap(textNodes);
     const out = [];
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    const w = (root.ownerDocument || document).createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (n.parentElement && n.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     for (let n; (n = w.nextNode());) out.push(n);
@@ -19,7 +20,7 @@
     let pos = 0;
     for (const t of textNodes(root)) {
       if (t === container) return pos + offset;
-      const r = document.createRange();
+      const r = (t.ownerDocument || document).createRange();
       r.selectNodeContents(t);
       if (r.comparePoint(container, offset) < 0) return pos;
       pos += t.data.length;
@@ -156,10 +157,10 @@
       if (b <= start || a >= end) continue;
       // 行內或區塊公式以整個 .katex 為單位標記，避免在 .katex-html 內逐字切碎上下標、分式與根號。
       const katex = t.parentElement && t.parentElement.closest(".katex-display, .katex");
-      if (katex && root.contains(katex)) {
+      if (katex && (Array.isArray(root) ? root.some((r) => r.contains(katex)) : root.contains(katex))) {
         if (wrappedKatex.has(katex)) continue;
         wrappedKatex.add(katex);
-        const m = document.createElement("mark");
+        const m = (katex.ownerDocument || document).createElement("mark");
         for (const [k, v] of Object.entries(attrs)) m.setAttribute(k, v);
         m.classList.add("math-hl");
         katex.parentNode.insertBefore(m, katex);
@@ -170,7 +171,7 @@
       const s = Math.max(start, a) - a, e = Math.min(end, b) - a;
       if (e < node.data.length) node.splitText(e);
       if (s > 0) node = node.splitText(s);
-      const m = document.createElement("mark");
+      const m = (node.ownerDocument || document).createElement("mark");
       for (const [k, v] of Object.entries(attrs)) m.setAttribute(k, v);
       node.parentNode.insertBefore(m, node);
       m.appendChild(node);
@@ -192,6 +193,23 @@
   /* 标注挂在原文（side: "en"）还是译文上；找不到原话再到另一边找一次：
      只读原文时划在英文上的旧划线没有 side，翻译后英文挪到了 .en 里 */
   function locate(n) {
+    if (PR.webAnnotationRoots) {
+      for (const side of [n.side || "zh", n.side === "en" ? "zh" : "en"]) {
+        const roots = PR.webAnnotationRoots(n, side);
+        const text = roots?.length ? fullText(roots) : "";
+        let hit = roots?.length ? findQuoteSpan(text, n.quote, n.prefix, n.suffix) : null;
+        if (hit) return { el: roots, i: hit.i, len: hit.len };
+        // Older web highlights may include literal $TeX$. Match their displayed
+        // equivalent after math rendering without rewriting the saved note.
+        if (roots?.length && PR.webMathHtml && /\$|\\[([]/.test(n.quote)) {
+          const probe = (roots[0].ownerDocument || document).createElement("span");
+          const visible = (value) => { probe.innerHTML = PR.webMathHtml(value || ""); return fullText(probe); };
+          const quote = visible(n.quote);
+          hit = findQuoteSpan(text, quote, visible(n.prefix), visible(n.suffix));
+          if (hit && quote !== n.quote) return { el: roots, i: hit.i, len: hit.len };
+        }
+      }
+    }
     const math = document.getElementById("b-" + n.anchor)?.querySelector(".math-body");
     if (math) {
       const hit = findQuoteSpan(fullText(math), n.quote, n.prefix, n.suffix);
@@ -227,6 +245,7 @@
       delete m.dataset.note;
     });
     scope.normalize();
+    PR.webClearMarks?.(onlyBlock);
     if (!onlyBlock) lost.clear();
     const items = [];
     const seen = new Set(), miss = new Set();
@@ -265,7 +284,7 @@
       }
       const at = locate(p);
       if (!at) { miss.add(id); continue; }
-      if (at.el.classList.contains("math-body") && attrs["data-note"]) {
+      if (!Array.isArray(at.el) && at.el.classList.contains("math-body") && attrs["data-note"]) {
         markFormulaEl(at.el, n, id);
         continue;
       }
@@ -273,6 +292,7 @@
     }
     seen.forEach((id) => (miss.has(id) ? lost.add(id) : lost.delete(id)));
     PR.applyMirrors && PR.applyMirrors(scope);
+    PR.webMirrorMarks?.(onlyBlock);
   };
 
   /* ---------- 选中文字 -> 浮动条 ---------- */
@@ -316,6 +336,8 @@
   }
 
   function readSelection() {
+    const web = PR.webReadSelection?.();
+    if (web) return web;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0);
@@ -339,6 +361,18 @@
     if (parts.length === 1) return Object.assign(parts[0], { rect });
     return Object.assign({}, parts[0], { target: undefined, quote: parts.map((p) => p.quote.trim()).join("\n"), parts, rect });
   }
+  // Shared quote/offset handling for a logical paragraph split across DOM text runs.
+  PR.selectionPart = function (roots, range, anchor, key, side) {
+    const nodes = textNodes(roots), text = nodes.map((n) => n.data).join("");
+    const selected = nodes.filter((n) => range.intersectsNode(n));
+    if (!selected.length) return null;
+    const first = selected[0], last = selected[selected.length - 1];
+    const start = offsetOf(roots, first, range.startContainer === first ? range.startOffset : 0);
+    const end = offsetOf(roots, last, range.endContainer === last ? range.endOffset : last.length);
+    const quote = text.slice(start, end);
+    if (!quote.trim()) return null;
+    return { anchor, key, start, quote, prefix: text.slice(Math.max(0, start - 32), start), suffix: text.slice(end, end + 32), ...(side === "en" ? { side } : {}) };
+  };
   PR.hasPendingSelection = () => !!pendingSel && selbar().classList.contains("open");
 
   // 原生复制包含 KaTeX 的逐字排版层与隐藏 MathML，粘贴到富文本编辑器会变成一字一行且重复两次（#65）
@@ -376,10 +410,12 @@
     const r = pendingSel.rect, w = bar.offsetWidth;
     const x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
     const above = r.top - bar.offsetHeight - 8;
-    const y = above < 58 ? r.bottom + 8 : above;
+    const vh = typeof innerHeight === "number" ? innerHeight : 800;
+    const y = Math.max(58, Math.min(vh - bar.offsetHeight - 8, above < 58 ? r.bottom + 8 : above));
     bar.style.left = x + "px"; bar.style.top = y + "px";
   }
   function showSelbar() { openSelbar(readSelection()); }
+  PR.showSelectionBar = showSelbar;
   document.addEventListener("mouseup", (e) => {
     if (e.target.closest && e.target.closest("#selbar, #blockbar")) return;
     const formula = e.target.closest && e.target.closest("#paper .math-body");
@@ -388,7 +424,7 @@
     setTimeout(showSelbar, 10);
   });
   document.addEventListener("keyup", (e) => { if (e.shiftKey && e.key.startsWith("Arrow")) showSelbar(); });
-  document.addEventListener("selectionchange", PR.debounce(() => { const s = getSelection(); if ((!s || s.isCollapsed) && (!pendingSel || pendingSel.target !== "formula")) selbar().classList.remove("open"); }, 120));
+  document.addEventListener("selectionchange", PR.debounce(() => { const s = getSelection(); if ((!s || s.isCollapsed) && !PR.webReadSelection?.() && (!pendingSel || pendingSel.target !== "formula")) selbar().classList.remove("open"); }, 120));
 
   /* ---------- 跨論文關鍵字：收集與背景比對 ---------- */
   const kwKey = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
@@ -416,15 +452,16 @@
 
   PR.selectionAction = function (kind, color) {
     if (!pendingSel) return;
-    const { anchor, key, quote, prefix, suffix, side, parts, target, rect } = pendingSel;
+    const { anchor, key, start, quote, prefix, suffix, side, parts, target, rect } = pendingSel;
     selbar().classList.remove("open");
     getSelection().removeAllRanges();
+    PR.webClearSelection?.();
     pendingSel = null;
     if (kind === "translate") { PR.translateSelection({ anchor, quote, rect }); return; }
     if (kind === "paper-note") { PR.openPaperNote(); PR.paperNoteEditor.insertSources(parts || [{ anchor, quote }]); return; }
     if (kind === "en") { PR.toggleEn(anchor, true); return; }
     if (kind === "copy") { navigator.clipboard.writeText(quote).then(() => PR.toast(PR.t("已复制"))); return; }
-    if (kind === "chat") { PR.chatAsk({ anchor, quote }); return; }
+    if (kind === "chat") { PR.chatAsk({ anchor, quote, ...(parts ? { refs: parts.map((p) => ({ anchor: p.anchor, quote: p.quote })) } : {}) }); return; }
     if (kind === "keyword") {
       return (async () => {
         let known = [];
@@ -459,6 +496,7 @@
       return;
     }
     const note = { anchor, key, quote, prefix, suffix, kind, color };
+    if (start != null) note.start = start;
     if (side) note.side = side;
     if (parts) note.parts = parts;
     if (PR.prefs.pen === "underline") note.style = "underline";

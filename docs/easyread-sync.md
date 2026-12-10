@@ -56,6 +56,21 @@ after this marker; review them, port what is useful, then move the marker.
 | `676e147` | Partially ported | Cited library search with an incremental passage index and a control in the existing library UI. Reader pane redesign, release changes, and maintenance tooling were outside scope. |
 | `700a3a0` | Partially ported | Reader paper picker, cross-paper evidence, and citations stored with each answer. Reuses PaperLamp's reader links, API stream, and attachment handling. Fonts, folder watching, and smart filing were outside scope. |
 
+## Batch 6
+
+| EasyRead | Status | Scope |
+|---|---|---|
+| `3455a4e` | Ported | Import static non-PDF web articles into archived HTML snapshots (`easyread/weblog/`), scriptless iframe reader (`webpage.js`), highlights/notes/selection translate/export, translation wired to PaperLamp's `langs`, `instructions.apply`, `custom_prompt` and glossary without PDF boundary repair, and `bs4` bundled in `build_backend.py`. Preserves PaperLamp PDF/arXiv/DOI/cited-paper import paths. |
+| `cccbb0b` | Ported | Web covers generated atomically on import (`weblog/cover.py`) with separate backfill (`weblog/backfill_covers.py`); library listing stays write-free. |
+| `f482f8e` | Ported | Offline web annotation tests when external image/stylesheet archival fails (`tests/weblog/test_offline_assets.py`, `tests/e2e_web_offline.py`). |
+| `2c6b07a` | Ported | UTF-8 read in offline HTML export regression checks. |
+| `dacf3e1` | Ported | `PR.webMathHtml` in `markup.js` renders inline and display math in web snapshots while leaving Markdown/HTML inert. |
+| `1265aa7` | Ported | KaTeX rendering in `webpage.js` frame and legacy `$TeX$` highlight matching in `anchor.js`. |
+| `f32a11a` | Ported | Web formula parser test in `tests/test_markup.cjs`. |
+| `7842ee5` | Ported | Browser e2e tests `tests/e2e_web.py` and `tests/e2e_web_math.py`, adapted to skip cleanly when Playwright is not installed. |
+| `0fa3f6b` | Ported | Hugging Face Space share links resolve the hosted `.static.hf.space` iframe while keeping the share URL as source metadata. |
+| `4814af4` | Deferred (CI) | PaperLamp's `.github/workflows/test.yml` does not install Playwright browsers, so the offline Playwright CI job is deferred; reader dock labels were already localized and OpenCode runtime is not used. |
+
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 
 #144 bold/italic + internal links (`emphasis.py`, `xrefs.py`), #92 math delimiter checks, #97 PDF text selection,

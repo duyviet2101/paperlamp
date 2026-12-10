@@ -5,6 +5,8 @@
 (function (PR) {
   "use strict";
   const S = PR.state;
+  const blockHost = id => PR.webBlockHost?.(id) || document.getElementById("b-" + id);
+  const rectOf = el => PR.webRect?.(el) || el.getBoundingClientRect();
   const EVERY = 2000;  // 滚动中最多两秒记一次
   const REVEAL = 1200;  // 字体没排好时最多藏这么久
   const SETTLE = [900, 2200, 4000];  // 字体、图片、图注陆续排进来，各对一次
@@ -14,8 +16,8 @@
   /* 现在读到哪儿，写成一条 progress 操作 */
   PR.progressOp = function () {
     const block = PR.readingBlock();
-    const el = document.getElementById("b-" + block);
-    const box = el ? el.getBoundingClientRect() : null;
+    const el = blockHost(block);
+    const box = el ? rectOf(el) : null;
     const off = box && box.height > 0 ? (PR.readingLine() - box.top) / box.height : 0;
     const max = maxScroll();
     return {
@@ -47,9 +49,9 @@
 
   /* 记下的位置换算成 scrollTop：以块为准，没有 off 就按块顶对线 */
   function target(p) {
-    const el = p.block && document.getElementById("b-" + p.block);
+    const el = p.block && blockHost(p.block);
     if (el) {
-      const box = el.getBoundingClientRect();
+      const box = rectOf(el);
       if (box.height > 0) return Math.max(0, Math.round(scrollY + box.top + box.height * (p.off ?? 0) - PR.readingLine()));
     }
     return p.ratio != null ? Math.round(maxScroll() * p.ratio) : null;
