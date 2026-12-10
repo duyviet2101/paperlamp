@@ -24,11 +24,12 @@
 
 /* 列表 */
 .main { overflow-y: auto; min-width: 0; }
-.list-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 18px 28px 12px; background: var(--bg); }
+.list-head { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 18px 28px 12px; background: var(--bg); }
 .list-head h1 { font: 600 20px/1.3 var(--serif-zh); margin: 0; letter-spacing: .02em; }
-.list-head .count { font-size: 13px; color: var(--ink-3); }
+.list-head .count { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
 .list-head .grow { flex: 1; }
-.sort { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); }
+.list-head .btn { white-space: nowrap; flex-shrink: 0; }
+.sort { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; flex-shrink: 0; }
 .sort select { width: auto; height: 30px; font-size: 13px; }
 .list { padding: 0 20px 60px; outline: 0; }
 

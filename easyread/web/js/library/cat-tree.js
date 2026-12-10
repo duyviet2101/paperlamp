@@ -19,6 +19,14 @@
   /* 用户输入的名字整理成路径：去掉每级首尾空格、空的级；每级截到 MAX_NAME */
   T.clean = (s) => String(s || "").split(SEP).map((x) => x.trim().slice(0, T.MAX_NAME)).filter(Boolean).join(SEP).slice(0, T.MAX_PATH);
 
+  /* 在指定父分类下构造子分类路径 */
+  T.make = (parent, name) => {
+    const p = T.clean(parent || "");
+    const leaf = String(name || "").replace(/\s*\/\s*/g, "\uff0f").trim().slice(0, T.MAX_NAME);
+    if (!leaf) return "";
+    return p ? (p + SEP + leaf).slice(0, T.MAX_PATH) : leaf;
+  };
+
   /* 补齐祖先，并按树的顺序排好：同一层按在 list 里第一次出现（自己或子孙）的先后，父在前、子紧跟 */
   T.ordered = function (list) {
     const first = new Map();

@@ -44,7 +44,24 @@ def post(app, path: str, body: dict):
         return _mig(app).start("zotero", where, base, with_tags=tags, sync=True,
                                selected=body.get("selected", []), library_token=body.get("library_token", ""))
     if path == "/api/migrate/scan":
-        return _mig(app).scan(source, where, base)
+        result = _mig(app).scan(source, where, base)
+        if source == "folder" and getattr(app, "folder_watch", None):
+            result["watch"] = app.folder_watch.options(result["path"])
+        return result
+    if path == "/api/library/project-folder":
+        if type(body.get("enabled")) is not bool:
+            raise ValueError(tr("请选择是否启用项目文件夹"))
+        project = app.folder_watch.configure_project(where, body["enabled"], body.get("workspace"), body.get("auto_translate"), body.get("category"))
+        return {"id": project}
+    if path == "/api/library/project-category":
+        if "target" not in body:
+            raise ValueError("Missing target category")
+        app.folder_watch.move_categories(body.get("source"), body["target"])
+        return {"ok": True}
+    if path == "/api/migrate/watch":
+        app.folder_watch.configure(where, body.get("enabled") is True, body.get("link") is True,
+                                   body.get("keep_filename") is True)
+        return {"ok": True}
     if path == "/api/migrate/start":
         return _mig(app).start(source, where, base, with_tags=body.get("tags", True) is not False,
                                fetch=body.get("fetch") is True, link=body.get("link") is True,
@@ -55,4 +72,7 @@ def post(app, path: str, body: dict):
 
 
 GET = {"/api/zotero/detect", "/api/zotero/sync-config", "/api/migrate/status"}
-POST = {"/api/zotero/sync", "/api/zotero/sync-preview", "/api/migrate/scan", "/api/migrate/start", "/api/migrate/stop"}
+POST = {
+    "/api/zotero/sync", "/api/zotero/sync-preview", "/api/migrate/scan", "/api/migrate/start", "/api/migrate/stop",
+    "/api/library/project-folder", "/api/library/project-category", "/api/migrate/watch",
+}

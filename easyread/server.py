@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import __version__, answer_styles, figures, chat, chat_models, chat_store, cli_models, config, detect, documents, engines, i18n, langs, notehelp, open_link, paperdata, pdfwork, prefs, settings_api, trash, library_api, translate_api, updates, usage, wsock, jobs_api, presets as api_presets
 from .bulk import api as bulk_api
+from .bulk.folder_watch import FolderWatch
 from .research import api as research_api
 from . import research_v2
 from . import planning_store
@@ -35,15 +36,7 @@ MAX_UPLOAD = 200 * 1024 * 1024
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
-def _citation_translation_state(paper, job):
-    if job.get("state") in ("queued", "running", "confirm"):
-        return "active" if job.get("type") == "translate" else "busy"
-    pages = (paper.get("meta") or {}).get("pages") or []
-    progress = paper.get("translation") or {}
-    translated = set(progress.get("done_pages", [])) - set(progress.get("en_pages", []))
-    if pages and not progress.get("boundary_pending") and all(page["n"] in translated for page in pages):
-        return "complete"
-    return "queued"
+_citation_translation_state = paperdata.translation_state
 
 
 def host_name(header: str | None) -> str:
@@ -90,6 +83,7 @@ class App:
         self.jobs = Jobs(self.lib)
         self.token = os.urandom(12).hex()
         self.location = library_api.LibraryLocation(self)
+        self.folder_watch = FolderWatch(self)
         self.presence = None  # presence.Presence，serve() 里设
 
 
@@ -277,13 +271,17 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError(tr("文件太大"))
         return self.rfile.read(n) if n else b""
 
-    def _import_result(self, ws, fresh, translate_after, scope, read=False, model="", target="", citation=None):
+    def _import_result(self, ws, fresh, translate_after, scope, read=False, model="", target="", citation=None, category=""):
+        fw = getattr(self.app, "folder_watch", None)
+        added_cat = fw.apply_import_category(ws, category) if fw else False
         # A failed first preparation still leaves a library entry. Re-importing
         # that PDF must retry preparation instead of silently skipping it.
         paper = ws.load("paper") or {}
         job = ws.load("job") or {}
         active = job.get("state") in ("queued", "running")
         queued = fresh or (not paper.get("meta", {}).get("pages") and not active)
+        if not queued and added_cat and translate_after and not read and fw and fw.maybe_translate_joined(ws, [category]):
+            return self._json(200, {"id": ws.id, "new": fresh, "queued": True})
         translation = None
         if citation and translate_after:
             translation = _citation_translation_state(paper, job)
@@ -364,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/library":
             cfg = config.load()
             mu = cfg.get("mineru") or {}
-            return self._json(200, {"items": lib.list(), "token": app.token, "jobs": app.jobs.small_status(),
+            return self._json(200, {"items": lib.list(), "projects": app.folder_watch.projects(), "token": app.token, "jobs": app.jobs.small_status(),
                                     "research_statuses": planning_store.statuses(lib.root),
                                     "library_status": app.location.status, "other_device": app.location.marker.other_device(),
                                     "engine": cfg.get("engine"), "engine_label": cli_models.engine_label(cfg),
@@ -550,12 +548,14 @@ class Handler(BaseHTTPRequestHandler):
             data = self._body()
             ws, fresh = lib.create_from_pdf(data, q.get("name", "paper.pdf"), keep_filename=q.get("keep_filename") == "1")
             return self._import_result(ws, fresh, q.get("translate", "1") == "1", q.get("scope"),
-                                       read=q.get("read") == "1", model=q.get("model", ""), target=q.get("target", ""))
+                                       read=q.get("read") == "1", model=q.get("model", ""), target=q.get("target", ""),
+                                       category=q.get("category", ""))
         if path in ("/api/import-url", "/api/import-arxiv"):
             body = json.loads(self._body() or b"{}")
             ws, fresh = lib.import_reference(body.get("ref", ""), body.get("kind", "auto"))
             return self._import_result(ws, fresh, bool(body.get("translate", True)), body.get("scope"),
-                                       read=bool(body.get("read")), model=str(body.get("model") or ""), target=str(body.get("target") or ""))
+                                       read=bool(body.get("read")), model=str(body.get("model") or ""), target=str(body.get("target") or ""),
+                                       category=str(body.get("category") or ""))
         if path in settings_api.POST:  # 设置页：保存配置、模型名单、试一下、取模型列表
             return self._json(200, settings_api.POST[path](json.loads(self._body() or b"{}")))
         if path == "/api/prefs":
@@ -687,7 +687,12 @@ class Handler(BaseHTTPRequestHandler):
                 res["versions"] = ws.versions()
                 return self._json(200, res)
             if action == "item":
-                return self._json(200, ws.patch_item(body))
+                before = set((ws.load("item") or {}).get("tags") or [])
+                res = ws.patch_item(body)
+                added = set(res.get("tags") or []) - before
+                if added and getattr(app, "folder_watch", None):
+                    app.folder_watch.maybe_translate_joined(ws, added)
+                return self._json(200, res)
             if action == "translate":
                 return self._json(200, translate_api.enqueue(app.jobs, ws, body))
             if action == "reveal":  # 在资源管理器 / 访达里打开这篇的文件夹

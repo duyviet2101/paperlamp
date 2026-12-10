@@ -15,13 +15,26 @@
   };
   L.useServerSide = (p) => { if (p && p.library) { Object.assign(L.side, p.library); fixLists(); PR.ls.set("easyread-lib-side", L.side); L.render(); } };
 
-  /* 全部自建分类，按树的顺序：设置里记下的顺序 + 论文上已有但没记下的（旧版的标签、导入带来的），祖先自动补上 */
+  /* 全部自建分类，按树的顺序：设置里记下的顺序 + 关联目录分类 + 论文上已有但没记下的，祖先自动补上 */
   L.cats = function () {
     const out = L.side.cats.slice();
+    (L.projects || []).forEach((p) => {
+      if (p.category && !out.includes(p.category)) out.push(p.category);
+      (p.subcategories || []).forEach((sc) => { if (sc && !out.includes(sc)) out.push(sc); });
+    });
     L.items.forEach((i) => (i.tags || []).forEach((t) => { if (!out.includes(t)) out.push(t); }));
     return T.ordered(out);
   };
   L.inCat = (i, c) => (i.tags || []).some((t) => T.under(t, c));  // 在 c 或它的子分类里
+  L.catHasFolder = (c) => {
+    let cur = c || "";
+    while (cur) {
+      if (L.folderInfo?.(cur)?.path) return true;
+      cur = T.parent(cur);
+    }
+    return false;
+  };
+  L.catIcon = (c) => (L.catHasFolder(c) ? "folder" : "tag");
   L.isPinned = (key) => L.side.pinned.includes(key);
   L.togglePin = (key) => {
     L.side.pinned = L.isPinned(key) ? L.side.pinned.filter((k) => k !== key) : [key].concat(L.side.pinned);
@@ -41,7 +54,8 @@
     name = T.clean((parent ? parent + T.SEP : "") + (name || ""));
     if (!name || name === parent) return L.render();
     if (!L.cats().includes(name)) L.side.cats = L.cats().concat(name);
-    if (parent) L.openTo(parent);  // 展开到能看见新分类
+    const par = parent || T.parent(name);
+    if (par) L.openTo(par);  // 展开到能看见新分类
     L.saveSide();
     const add = [].concat(paperId || []).map(L.byId).filter((it) => it && !(it.tags || []).includes(name));  // 一篇的 id，或多选拖过来的一组
     if (add.length) return patchMany(add.map((it) => [it.id, { tags: (it.tags || []).concat(name) }]));
@@ -49,11 +63,12 @@
   };
 
   /* 改名和移动是一回事：from 这棵子树整体换成 to（完整路径） */
-  L.renameCat = function (from, to) {
+  L.renameCat = async function (from, to) {
     to = T.clean(to);
     if (!to || to === from) return L.render();
     if (T.under(to, from)) { PR.toast(PR.t("不能把分类放进它自己的子分类里")); return L.render(); }
     if (L.cats().includes(to)) { PR.toast(PR.t("已经有叫“{name}”的分类", { name: PR.esc(T.label(to)) })); return L.render(); }
+    if (L.hasFolderUnder?.(from) && !(await L.moveFolderCategories(from, to))) return;
     const mv = (c) => T.move(c, from, to);
     const mvKey = (k) => (k.startsWith("c:") ? "c:" + mv(k.slice(2)) : k);
     L.side.cats = L.cats().map(mv);
@@ -63,15 +78,22 @@
     L.side.expanded = L.side.expanded.map(mv);
     if (L.tag && T.under(L.tag, from)) L.tag = mv(L.tag);
     L.saveSide();
-    patchMany(L.items.filter((i) => L.inCat(i, from)).map((i) => [i.id, { tags: Array.from(new Set(i.tags.map(mv))) }]));
+    const touched = L.items.filter((i) => L.inCat(i, from)).map((i) => [i.id, { tags: Array.from(new Set(i.tags.map(mv))) }]);
+    if (touched.length) return patchMany(touched);
+    L.render();
+    if (L.hasFolderUnder?.(to)) L.load();
   };
   L.moveCatTo = (c, parent) => L.renameCat(c, (parent ? parent + T.SEP : "") + T.leaf(c));
 
   L.deleteCat = async function (name, at) {
     const n = L.items.filter((i) => !i.archived && L.inCat(i, name)).length;
     const subs = L.cats().filter((c) => c !== name && T.under(c, name)).length;
-    const body = (subs ? PR.t("它下面的 {n} 个子分类也会一起删掉。", { n: subs }) : "") + (n ? PR.t("里面的 {n} 篇论文不会删，只是不再属于这个分类。", { n }) : "");
+    const linked = Boolean(L.hasFolderUnder?.(name));
+    const body = (subs ? PR.t("它下面的 {n} 个子分类也会一起删掉。", { n: subs }) : "") +
+      (n ? PR.t("里面的 {n} 篇论文不会删，只是不再属于这个分类。", { n }) : "") +
+      (linked ? PR.t("关联的本机文件夹也会取消同步（本机文件不会被删）。") : "");
     if (!(await PR.confirm({ title: PR.t("删除分类“{name}”？", { name: T.label(name) }), body, ok: PR.t("删除"), danger: true, at }))) return;
+    if (linked && !(await L.moveFolderCategories(name, null))) return;
     const gone = (c) => T.under(c, name);
     const goneKey = (k) => k.startsWith("c:") && gone(k.slice(2));
     L.side.cats = L.cats().filter((c) => !gone(c));
@@ -81,7 +103,10 @@
     L.side.expanded = L.side.expanded.filter((c) => !gone(c));
     if (L.tag && gone(L.tag)) L.tag = null;
     L.saveSide();
-    patchMany(L.items.filter((i) => L.inCat(i, name)).map((i) => [i.id, { tags: i.tags.filter((t) => !gone(t)) }]));
+    const touched = L.items.filter((i) => L.inCat(i, name)).map((i) => [i.id, { tags: i.tags.filter((t) => !gone(t)) }]);
+    if (touched.length) return patchMany(touched);
+    L.render();
+    if (linked) L.load();
   };
   L.toggleInCat = function (id, name) {
     const it = L.byId(id);

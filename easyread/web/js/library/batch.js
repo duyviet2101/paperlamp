@@ -77,6 +77,7 @@
     if (name === L.tag) L.endPick();  // 勾着的都不在当前列表了，留着勾选只会让人找不着
   }
   async function newCat(then) {
+    if (L.openFolderDialog) return L.openFolderDialog({ mode: "create", paperId: Array.from(L.picked) });
     const name = ((await PR.promptText({ title: PR.t("新建分类"), placeholder: PR.t("分类名"), ok: PR.t("建好放进去"), max: 30 })) || "").trim().slice(0, 30);
     if (!name) return;
     L.addCat(name);
@@ -95,7 +96,7 @@
     PR.menu(at, [
       entry(PR.t("星标"), "star", (i) => i.starred, setFields({ starred: true }, PR.t("{n} 篇已加星标", { n: total }))),
       "-",
-      ...L.cats().map((c) => entry("　".repeat(PR.catTree.depth(c)) + PR.catTree.leaf(c), "folder", (i) => (i.tags || []).includes(c), () => addTo(c))),
+      ...L.cats().map((c) => entry("　".repeat(PR.catTree.depth(c)) + PR.catTree.leaf(c), L.catIcon ? L.catIcon(c) : "folder", (i) => (i.tags || []).includes(c), () => addTo(c))),
       { label: PR.t("新建分类并放进去…"), icon: "plus", fn: () => newCat(addTo) },
     ]);
   }

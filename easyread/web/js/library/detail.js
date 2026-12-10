@@ -103,7 +103,7 @@
     const catLabel = (c) => PR.catTree ? PR.catTree.label(c) : c;
     const cats = (i.tags || []).map((c) =>
       '<button class="catchip on" type="button" data-cattoggle="' + PR.esc(c) + '" title="' + PR.t("移出“{name}”", { name: PR.esc(catLabel(c)) }) + '">' +
-      PR.icon("tag", "sm") + "<span>" + PR.esc(catLabel(c)) + "</span>" + PR.icon("x", "sm") + "</button>"
+      PR.icon(L.catIcon ? L.catIcon(c) : "tag", "sm") + "<span>" + PR.esc(catLabel(c)) + "</span>" + PR.icon("x", "sm") + "</button>"
     ).join("");
     box.innerHTML = '<div class="detail-head"><span>' + PR.t("论文详情") + '</span><button class="detail-close" data-d="close" title="' + PR.t("收起（Esc）") + '">' + PR.icon("x", "sm") + "</button></div>" +
       '<div class="detail-inner">' +
