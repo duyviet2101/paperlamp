@@ -1,4 +1,4 @@
-"""测试统一用中文界面：从源码运行时数据目录就是仓库，作者在界面上切成英文后，prefs.json 不能影响测试结果。"""
+"""Tests pin the UI language (Vietnamese, the PaperLamp default) so prefs.json and mocked config never decide it."""
 import os
 
-os.environ.setdefault("EASYREAD_LANG", "zh")
+os.environ.setdefault("EASYREAD_LANG", "vi")  # PaperLamp: pin the default UI language so tests never read prefs
