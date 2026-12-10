@@ -1,4 +1,9 @@
 {
+  "复制图片": "Copy image",
+  "保存图片": "Save image",
+  "复制表格": "Copy table",
+  "保存表格": "Save table",
+  "复制失败，可用右键菜单保存文件": "Copy failed. Use the context menu to save the file.",
   "仅入库": "Add only",
   "入库并翻译": "Add and translate",
   "论文已入库，翻译任务已加入队列。": "Paper added. Translation is queued or in progress.",

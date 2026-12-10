@@ -225,10 +225,10 @@ ipcMain.handle("easyread:pick-folder", async event => {
 });
 ipcMain.handle("easyread:save-file", async (event, options = {}) => {
   trustedWindow(event);
-  const filename = typeof options.filename === "string" && options.filename.trim() ? options.filename.trim() : "PaperLamp-export.md";
+  const filename = typeof options.filename === "string" && options.filename.trim() ? path.basename(options.filename.trim()) : "PaperLamp-export.md";
   const encoded = typeof options.contentBase64 === "string" ? options.contentBase64 : "";
   if (!encoded || encoded.length > 160 * 1024 * 1024) throw new Error(isZh() ? "匯出內容無效或過大" : "Export content is invalid or too large");
-  const result = await dialog.showSaveDialog(mainWindow, {
+  const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
     defaultPath: filename,
     filters: Array.isArray(options.filters) && options.filters.length ? options.filters : [{ name: "All files", extensions: ["*"] }],
   });
@@ -303,6 +303,7 @@ ipcMain.handle("easyread:detach-window", async (event, token, bounds = {}) => {
     minHeight: 400,
     icon: path.join(__dirname, "assets", "paperread.ico"),
     webPreferences: {
+      zoomFactor: senderWin?.webContents.getZoomFactor() ?? windowState.options().zoomFactor,
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, "preload.cjs"),
@@ -414,6 +415,7 @@ async function createWindow() {
     icon: path.join(__dirname, "assets", "paperread.ico"),
     show: false,
     webPreferences: {
+      zoomFactor: state.zoomFactor,
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, "preload.cjs"),
@@ -462,6 +464,7 @@ async function createWindow() {
     const first = desktopTabs.shellUrl(url, pendingOpen);
     pendingOpen = undefined;
     await openingWindow.loadURL(first);
+    if (mainWindow === openingWindow) openingWindow.webContents.setZoomFactor(state.zoomFactor);
     startup.mark(app, "library-loaded");
   } catch (error) {
     if (mainWindow !== openingWindow || quitting) return;

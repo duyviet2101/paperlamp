@@ -5,16 +5,25 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 
 function searchReader() {
+  let mounted = false;
   let keydown, focused = null;
   const previous = { isConnected: true, focus() { focused = "previous"; } };
   const input = { value: "", focus() { focused = "search"; }, select() {}, blur() { focused = null; } };
   const nodes = { input, ".find-count": {}, "[data-prev]": {}, "[data-next]": {}, "[data-close]": {} };
   const panel = { hidden: true, querySelector: s => nodes[s], contains: n => n === input };
-  const PR = { el: () => panel, t: s => s, $$: () => [], on() {} };
+  const block = { id: "b-late" };
+  const text = { data: "deferred passage", length: 16 };
+  const jumps = [];
+  const PR = {
+    el: () => panel, t: s => s, $$: selector => mounted && selector.startsWith("#paper >") ? [block] : [], on() {},
+    finishPaperChunks() { mounted = true; }, jumpTo(id) { jumps.push(id); },
+  };
   const document = { body: { append() {} }, activeElement: previous,
+    createTreeWalker() { let next = text; return { nextNode() { const result = next; next = null; return result; } }; },
+    createRange: () => ({ setStart() {}, setEnd() {}, getClientRects: () => [{}] }),
     querySelector: () => null, addEventListener(type, fn) { if (type === "keydown") keydown = fn; } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/reader/find.js"), "utf8"), { window: { PR }, document });
-  return { panel, input, previous, focused: () => focused, press(key, modifiers = {}) {
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/reader/find.js"), "utf8"), { window: { PR }, document, NodeFilter: { SHOW_TEXT: 4 } });
+  return { panel, input, previous, jumps, focused: () => focused, press(key, modifiers = {}) {
     const event = { key, target: input, preventDefault() { this.prevented = true; }, stopImmediatePropagation() {}, ...modifiers };
     keydown(event); return event;
   } };
@@ -45,4 +54,13 @@ test("closing search handles a removed focus target", () => {
   r.press("Escape");
   assert.equal(r.panel.hidden, true);
   assert.equal(r.focused(), null);
+});
+
+test("find loads deferred text before searching and jumps to the match", () => {
+  const r = searchReader();
+  r.press("f", { ctrlKey: true });
+  r.input.value = "deferred passage";
+  r.input.oninput();
+  assert.deepEqual(r.jumps, ["b-late"]);
+  assert.equal(r.panel.querySelector(".find-count").textContent, "1 / 1");
 });

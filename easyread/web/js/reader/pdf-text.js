@@ -86,6 +86,9 @@
     for (const root of roots) if (!root.isConnected) { observer.unobserve(root); resize.unobserve(root); roots.delete(root); }
     PR.$$("#paper .orig-page").forEach(parent => PR.attachPdfText(parent, parent.querySelector("img"), Number(parent.id.slice(5))));
   });
+  PR.on("paper-chunk", fragment => {
+    fragment.querySelectorAll(".orig-page").forEach(parent => PR.attachPdfText(parent, parent.querySelector("img"), Number(parent.id.slice(5))));
+  });
   document.addEventListener("copy", event => {
     const selection = getSelection();
     if (!event.clipboardData || !selection || selection.isCollapsed || !selection.rangeCount) return;

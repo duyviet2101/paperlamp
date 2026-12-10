@@ -28,6 +28,18 @@ after this marker; review them, port what is useful, then move the marker.
 | `172e7bf`, `f8de234`, `c73e761`, `dc49cea`, `4375db0`, `14a7167`, `ad9d175`, `334f8e0` | Cross-page checks and boundary sentence repair. Uses the final save-first flow with review notes for ambiguous structure. Keeps PaperRead's existing figure, reference, listing, and output-limit handling. Skips checks at edges touching MinerU-generated structure. | `fix(translate): cross-page sentence repair` |
 | `8cc5167`, `e0c47bf` | Confirm cited-paper imports, try the bibliography URL then a verified title match, and optionally translate with MinerU Cloud consent. Simplifies citation and library actions. | `feat(reader): one-click cited-paper import` |
 
+## Batch 4
+
+| EasyRead | Status | Scope |
+|---|---|---|
+| `09c892e` | Ported | Built markdown-it with the local editor script and wired it into chat and notes. Preserved PaperLamp bibliography rendering and prompt preferences. Markdown image syntax does not load remote images. |
+| `a062151` | Ported | Chapter-numbered equations link to indexed equations in prose. |
+| `037043e` | Partially ported | Both PDF and text center on the matching passage. EasyRead's native webpage reader has no PaperLamp counterpart. |
+| `1571233` | Partially ported | PDF follow tracks scrolling within a passage. Library zoom, model discovery and smart filing belong to other batches. |
+| `ee292b9` | Ported | PDF follow frames the full highlight when it fits and tracks reading progress through taller regions. |
+| `d3db5e0` | Partially ported | Figure PNG and structured-table TSV copy/save use PaperLamp's crops, table data and existing desktop save bridge. Figure and table placeholders lack exportable pixels or cells. Desktop zoom uses the window-state file. Movable sidebar, version bump and release notes were skipped. |
+| `3c9f990` | Partially ported | Long server-hosted papers load incrementally on open. The bundled Windows backend changes in `scripts/build_backend.py` are deferred. |
+
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 
 #144 bold/italic + internal links (`emphasis.py`, `xrefs.py`), #92 math delimiter checks, #97 PDF text selection,
@@ -38,9 +50,9 @@ tabs, figure zoom, chat file attachments, AI answer Markdown export, Zotero / fo
 
 ## Not applicable by design
 
-PaperRead keeps figures and tables as placeholders that open the original PDF page (no crops, no rebuilt tables),
-so these do not apply: #120 translated figures, #122 drop replaced crops, #104 manual recrop and figure-text
-toggle, table notes under rebuilt tables (`0e9c6b4` render part), #127 image notes.
+Earlier PaperRead releases used placeholders for figures and tables. PaperRead 1.5.4 has figure crops and
+structured tables with notes, including a manual recrop workflow. EasyRead-specific translated figure
+features (#120, #122 and the figure-text toggle from #104) and image notes (#127) remain outside this port.
 
 ## Skipped (could be ported later)
 

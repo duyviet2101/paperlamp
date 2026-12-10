@@ -29,7 +29,7 @@
     if (PR.store.mode === "server") PR.savePrefs("reader", p);
   };
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => PR.applyPrefs());
-  const relayout = PR.debounce(() => { PR.fitWide(); PR.renderMargin(); PR.syncPage && PR.syncPage(true); }, 60);
+  const relayout = PR.debounce(() => { PR.fitWide(); PR.renderMargin(); PR.refreshPages?.(); }, 60);
   PR.setPref = function (k, v, quiet) {
     const anchor = PR.readingBlock && PR.readingBlock();
     const node = anchor && document.getElementById("b-" + anchor);
@@ -397,7 +397,12 @@
     const kwApi = (path, body) => PR.api("/api/research/v2/keywords" + path, { method: "POST", body });
     const kwFail = (error) => PR.toast(PR.t("加入關鍵字失敗：{message}", { message: error.message }));
     const kwJump = e.target.closest("[data-kw-jump]");
-    if (kwJump) { const id = "b-" + kwJump.dataset.kwJump; if (!document.getElementById(id)) return PR.toast(PR.t("找不到這個段落，來源可能已變動")); PR.jumpTo(id); return; }
+    if (kwJump) {
+      const id = kwJump.dataset.kwJump;
+      if (!PR.blockById[id]) return PR.toast(PR.t("找不到這個段落，來源可能已變動"));
+      PR.jumpTo("b-" + id);
+      return;
+    }
     const kwNew = e.target.closest("[data-kw-new]");
     if (kwNew) {
       const name = PR.$("#kwNewName")?.value.trim(), match = PR.$("#kwNewMatch")?.value.trim();

@@ -1,4 +1,9 @@
 {
+  "复制图片": "Sao chép ảnh",
+  "保存图片": "Lưu ảnh",
+  "复制表格": "Sao chép bảng",
+  "保存表格": "Lưu bảng",
+  "复制失败，可用右键菜单保存文件": "Không sao chép được. Hãy nhấp chuột phải để lưu tệp.",
   "仅入库": "Chỉ nhập",
   "入库并翻译": "Nhập và dịch",
   "论文已入库，翻译任务已加入队列。": "Đã nhập bài báo. Bản dịch đang chờ xử lý hoặc đang được dịch.",

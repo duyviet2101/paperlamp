@@ -6,8 +6,7 @@
 
   /* 当前阅读的块：视口上部 30% 那条线穿过的块 */
   PR.readingLine = () => innerHeight * 0.3;
-  PR.readingBlock = function () {
-    const line = PR.readingLine();
+  PR.readingBlock = function (line = PR.readingLine()) {
     let best = null;
     for (const el of PR.$$("#paper > .blk, #paper > .paper-head")) {
       if (el.getBoundingClientRect().top <= line) best = el; else break;
@@ -34,7 +33,6 @@
       lastBlock = id;
       const h = PR.blockById[PR.currentHeading()];
       PR.$(".bar-section").innerHTML = h ? PR.esc(h.num ? h.num + " " : "") + PR.titleHtml(PR.textFor(h.id) || h.zh) : "";
-      PR.syncPage(false);
     }
     PR.saveProgress && PR.saveProgress();
   }, 120);
@@ -154,7 +152,7 @@
     PR.updateKeyTitles && PR.updateKeyTitles();
     PR.ls.get("pr-seen-" + PR.paperKey, (S.discussion.entries || []).map((e) => e.id)).forEach((id) => seen.add(id));
     PR.ls.set("pr-seen-" + PR.paperKey, Array.from(seen));
-    PR.renderPaper();
+    PR.renderPaper(true);
     PR.citationNav.setup();
     PR.renderInk && PR.renderInk();
     PR.setupDemo();  // 署名要放在论文标题下面，得等正文渲染出来
@@ -162,6 +160,14 @@
     PR.renderMargin();
     PR.renderJobState();
     onScroll();
+    PR.syncPage(false);
+    let followFrame = 0;
+    window.addEventListener("scroll", () => {
+      if (!followFrame && PR.dockVisible("pages")) followFrame = requestAnimationFrame(() => {
+        followFrame = 0;
+        PR.syncPage(false);
+      });
+    }, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", PR.debounce(() => {
       if (!PR.$("#paper")?.clientWidth) return;
@@ -180,11 +186,13 @@
     PR.startPolling();
 
     const citationReturned = PR.citationNav.restore();  // per-visit citation position wins over ordinary progress
+    let hashId = location.hash.slice(1);
+    try { hashId = decodeURIComponent(hashId); } catch (_) { /* Keep the literal fragment. */ }
     if (citationReturned) {
       /* restored */
-    } else if (location.hash && document.getElementById(location.hash.slice(1))) {
+    } else if (hashId && document.getElementById(hashId)) {
       // 打开带 #段落 的链接：先跳过去，等字体、公式排好后再对一次中，免得排版变动把它挤偏
-      const id = location.hash.slice(1);
+      const id = hashId;
       setTimeout(() => PR.jumpTo(id, { noBack: true, instant: true }), 200);
       Promise.all([document.fonts ? document.fonts.ready : null, new Promise((r) => setTimeout(r, 900))])
         .then(() => PR.jumpTo(id, { noBack: true, instant: true, noFlash: true }));

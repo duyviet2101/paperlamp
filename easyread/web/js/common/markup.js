@@ -1,39 +1,63 @@
-/* 行内标记：$TeX$ / \(TeX\)、**粗体**、*斜体*、`代码`、[n] 引用，以及“公式 (1) / 表 2 / 第 2.2 节 / 附录 A”这类交叉引用。
-   译文、讨论、笔记都用同一套，用户编辑时看到的就是这套原始标记。 */
+/* 行内与块级标记：$TeX$ / \(TeX\)、**粗体**、*斜体*、`代码`、[n] 引用、[Jimenez et al., 2024](#cite:Jimenez-2024) 作者-年份引用，
+   以及 [表 3](#tab:3) 这样指向论文里图表、公式、章节的链接。块级 Markdown 由 markdown-it 解析，保留前置公式/代码/引用保护。 */
 (function (PR) {
   "use strict";
-  // 先识别代码和完整公式，避免分段、Markdown 和表格的 | 拆坏 TeX。
+  // 先识别代码、完整公式和链接，避免分段、Markdown 和表格的 | 拆坏 TeX。
   // For numeric openers, a dollar introducing another price or following prose is not a close.
   const TOKENS = new RegExp([
-    /(?<!\\)(`+)([\s\S]*?)\1/.source,  // i18n-ok
+    /(?<!\\)(`+)([\s\S]*?)\1/.source,  // i18n-ok: code span pattern
     /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$/.source,
     /(?<![\\$])\$(?!\$)((?![0-9])(?:\\\$|[^$])+?|[0-9](?:\\\$|[^$])*?(?<![\s，。；、：（(\u3400-\u9fff])(?=\$(?![0-9])))(?<!\\)\$(?!\$)/.source,
     /(?<!\\)\\\[([\s\S]+?)(?<!\\)\\\]/.source,
     /(?<!\\)\\\(([\s\S]+?)(?<!\\)\\\)/.source,
-        // 链接文字不以 [ 开头：[[A](#cite:…), [B](#cite:…)] 外层的方括号是正文，不是第一个链接的一部分。
     /(?<!\\)\[((?:\\.|[^\[\]\\\n])+)\]\(((?:[^\s()<>]|\([^\s()<>]*\))+)\)/.source,
   ].join("|"), "g");
   const mathCache = new Map();
+
+  function dedentFence(body, text, offset) {
+    const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+    const prefix = text.slice(lineStart, offset);
+    if (!prefix || !/^(?:[ \t]|>[ \t]*)+$/.test(prefix)) return body;
+    const qDepth = (prefix.match(/>/g) || []).length;
+    const indentRe = new RegExp("^[ \\t]{1," + prefix.replace(/>/g, " ").length + "}");
+    const lines = body.split("\n");
+    return lines.map((line, i) => {
+      if (i === lines.length - 1 && /^(?:[ \t]|>[ \t]*)*$/.test(line)) return "";
+      if (line.startsWith(prefix)) return line.slice(prefix.length);
+      if (qDepth) {
+        let s = line;
+        for (let q = 0; q < qDepth; q++) s = s.replace(/^[ \t]*>[ \t]?/, "");
+        return s;
+      }
+      return line.replace(indentRe, "");
+    }).join("\n");
+  }
 
   function tokens(text, blocks) {
     let prefix = "\uE000";
     while (text.includes(prefix)) prefix += "\uE000";
     const values = [];
-    const masked = text.replace(TOKENS, (raw, ticks, code, dollarBlock, dollarInline, bracketBlock, parenInline, linkLabel, linkUrl) => {
+    const masked = text.replace(TOKENS, (raw, ticks, code, dollarBlock, dollarInline, bracketBlock, parenInline, linkLabel, linkUrl, offset, whole) => {
       if (linkLabel != null) {
         values.push({ raw, text: linkLabel.replace(/\\([\[\]\\])/g, "$1"), link: linkUrl });
         return prefix + (values.length - 1) + "I\uE001";
       }
       const display = ticks ? ticks.length >= 3 && code.includes("\n") : dollarBlock != null || bracketBlock != null;
-      const body = ticks ? (display ? code.replace(/^[\w+-]*\r?\n/, "") : code) : dollarBlock ?? dollarInline ?? bracketBlock ?? parenInline;
+      let body = ticks ? (display ? code.replace(/^[\w+-]*\r?\n/, "") : code) : dollarBlock ?? dollarInline ?? bracketBlock ?? parenInline;
+      if (ticks && display) body = dedentFence(body, whole, offset);
       values.push({ raw, text: body, code: !!ticks, display });
       return prefix + (values.length - 1) + (blocks && display ? "B" : "I") + "\uE001";
     });
-    return { text: masked, values, inline: new RegExp(prefix + "(\\d+)I\uE001", "g"), blocks: new RegExp(prefix + "(\\d+)B\uE001", "g") };
+    return { prefix, text: masked, values, markers: new RegExp(prefix + "(\\d+)([IB])\\uE001", "g"), inline: new RegExp(prefix + "(\\d+)I\\uE001", "g"), blocks: new RegExp(prefix + "(\\d+)B\\uE001", "g") };
   }
 
+  // 论文内部链接由模型按原文写出：[图 3](#fig:3)、第 [2.1](#sec:2.1) 节、[代码清单 3](#lst:3)、[Jimenez 等人（2024）](#cite:Jimenez-2024)。
+  // 类型:编号 查 PR.xindex（render.js 按块的编号建），cite:键 查参考文献；查不到、或这里不该有链接（opts.xref/cite === false）就只留文字
   const INTERNAL = /^#(fig|tab|eq|sec|alg|lst):(.+)$/;
   function tokenHtml(t, block, opts) {
+    if (opts?.inLink && (t.footnote != null || t.link)) return PR.esc(t.text ?? t.raw);
+    if (t.footnote != null) return footnoteAnchor(t.footnote, opts || {});
+    if (t.link && /^#b-[\w-]+$/.test(t.link)) return '<a href="' + PR.esc(t.link) + '">' + PR.esc(t.text) + '</a>';
     if (t.link && t.link.startsWith("#")) {
       opts = opts || {};
       if (t.link.startsWith("#cite:")) {
@@ -41,8 +65,7 @@
         return ref ? '<a class="cite" data-ref="' + PR.esc(ref) + '">' + PR.esc(t.text) + "</a>" : PR.esc(t.text);
       }
       const m = t.link.match(INTERNAL);
-      const target = m && opts.xref !== false && PR.xindex && PR.xindex[m[1]] && PR.xindex[m[1]][m[2]];
-      return target ? '<a class="xref" data-kind="' + m[1] + '" data-key="' + PR.esc(m[2]) + '">' + PR.esc(t.text) + "</a>" : PR.esc(t.text);
+      return m && opts.xref !== false ? xref(m[1], m[2], PR.esc(t.text)) : PR.esc(t.text);
     }
     if (t.link) {
       if (!/^(https?:\/\/|mailto:)/i.test(t.link) || /[\x00-\x20\x7f]/.test(t.link)) return PR.esc(t.raw);
@@ -57,11 +80,12 @@
     return block ? '<div class="eq">' + html + "</div>" : html;
   }
 
-  function restore(s, saved, raw, opts) {
-    return s.replace(saved.inline, (m, i) => raw ? saved.values[i].raw : tokenHtml(saved.values[i], false, opts));
+  function restore(s, saved, opts) {
+    return s.replace(saved.inline, (m, i) => saved.values[i] ? tokenHtml(saved.values[i], false, opts) : m);
   }
 
-  PR.unlink = (text) => String(text || "").replace(/(?<!\\)\[((?:\\.|[^\]\\\n])+)\]\(#[^)\s]*\)/g, (m, words) => words.replace(/\\([\[\]\\])/g, "$1"));
+  /* [表 3](#tab:3) -> 表 3：拿到阅读页以外（导出的 Markdown）时，指向论文里的链接没有去处，只留文字 */
+  PR.unlink = (text) => String(text || "").replace(/(?<!\\)\[((?:\\.|[^\[\]\\\n])+)\]\(#(?!b-)[^)\s]*\)/g, (m, words) => words.replace(/\\([\[\]\\])/g, "$1"));
 
   PR.tex = function (tex, display) {
     const key = (display ? "D" : "I") + tex;
@@ -100,7 +124,7 @@
         : PR.esc(p)
       ).join("");
     }
-    return restore(body, saved, false);
+    return restore(body, saved);
   };
 
   // Titles allow math, but preserve literal Markdown punctuation and links.
@@ -113,6 +137,7 @@
         return token.code || token.link ? PR.esc(token.raw) : PR.tex(token.text, false);
       });
   };
+
   PR.titleText = function (text) {
     return String(text == null ? "" : text)
       .replace(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$|\\\\\[([\s\S]+?)\\\\\]|\\\\\(([^)]*?)\\\\\)/g, (m, block, inline, bracket, paren) => block ?? inline ?? bracket ?? paren ?? m)
@@ -123,10 +148,21 @@
       .trim();
   };
 
+  // Web snapshots already have their own HTML formatting. Only replace math;
+  // do not interpret Markdown, links or code that happen to occur in their text.
+  PR.webMathHtml = function (text) {
+    const saved = tokens(String(text == null ? "" : text), false);
+    return PR.esc(saved.text).replace(saved.inline, (match, index) => {
+      const token = saved.values[index];
+      return token.code || token.link ? PR.esc(token.raw) : tokenHtml(token, false);
+    });
+  };
+
   const superscriptNumber = /^[⁰¹²³⁴⁵⁶⁷⁸⁹]{1,3}/;
   function noteNumber(b) {
     if (b.type !== "para") return "";
-    if (b.role === "footnote" && /^\d{1,3}$/.test(String(b.num))) return String(b.num);
+    const num = footnoteNum(b.num || "");
+    if (b.role === "footnote" && /^(\d{1,3}|[*†‡§¶]{1,3})$/.test(num)) return num;
     // Older papers used ids such as fn3-1 (the suffix is a sequence, not the note number).
     if (!/^fn(?:\d|[-_])/.test(b.id) && b.role !== "footnote") return "";
     const text = String(b.en || b.zh || "").trimStart();
@@ -150,31 +186,93 @@
     return { footnotePage: b.page };
   };
 
+  // Author/year references are linked only when the first author and year
+  // identify exactly one bibliography entry. Ambiguous citations stay plain.
+  PR.buildCitationIndex = function (refs) {
+    const index = new Map();
+    for (const ref of refs || []) {
+      const text = String(ref.text || ""), first = text.split(",")[0].split(/\s+and\s+/i)[0].split(/(?<=[\p{L}]{2})\.\s/u)[0];
+      const author = (first.match(/[\p{L}][\p{L}'’-]*/gu) || []).pop();
+      const years = [...text.matchAll(/\b(?:19|20)\d{2}[a-z]?\b/gi)].map(m => m[0].toLowerCase());
+      const bases = new Set(years.map(y => y.slice(0, 4)));
+      const suffixed = new Set(years.filter(y => y.length === 5));
+      // A publication year cannot be inferred safely when the entry mentions
+      // different years (for example, an access date or an earlier edition).
+      if (!author || bases.size !== 1 || suffixed.size > 1) continue;
+      const year = suffixed.size ? [...suffixed][0] : [...bases][0];
+      const key = author.toLowerCase() + ":" + year;
+      if (index.has(key)) index.set(key, null); else index.set(key, String(ref.id));
+    }
+    PR.citationIndex = index;
+  };
+  function citeAnchor(id, label) {
+    return '<a class="cite" href="#ref-' + PR.esc(id) + '" data-ref="' + PR.esc(id) + '">' + label + '</a>';
+  }
+  /* 引用键（Jimenez-2024、Chen-Jiang-2025、JYW+24、13）：模型按论文印出来的标签写，参考文献条目的 id 和正文的 #cite:键 同一个写法。
+     比对时不看大小写、标点和重音。样式不同，et al. 前列几位作者也不同，所以对不上时退一步按“第一作者-年份”找，只有一条才算 */
   const citeParts = (key) => String(key || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .split(/-+/).map((p) => p.replace(/[^a-z0-9+]/g, "")).filter(Boolean);
+    .split(/-+/).map((p) => p.replace(/[^\p{L}\p{M}\p{N}+]/gu, "")).filter(Boolean);
   const looseKey = (parts) => (parts.length > 1 && /^\d{4}[a-z]?$/.test(parts[parts.length - 1]) ? parts[0] + "-" + parts[parts.length - 1] : "");
   PR.buildCiteIndex = function (references) {
     const exact = new Map(), loose = new Map();
+    const add = (map, key, id) => { if (key) map.set(key, map.has(key) ? null : id); };
     for (const r of references || []) {
-      const id = String(r.id), parts = citeParts(id), short = looseKey(parts);
-      exact.set(parts.join("-"), id);
-      if (short) loose.set(short, loose.has(short) ? null : id);
+      const id = String(r.id || "");
+      if (!id) continue;
+      const parts = citeParts(r.cite_key || id);
+      add(exact, parts.join("-"), id);
+      add(loose, looseKey(parts), id);
     }
     PR.citeIndex = { exact, loose };
   };
   PR.citeTarget = function (key) {
     const ix = PR.citeIndex, parts = citeParts(key);
-    return ix ? ix.exact.get(parts.join("-")) || ix.loose.get(looseKey(parts)) || "" : "";
+    if (!ix || !parts.length) return "";
+    const exact = parts.join("-");
+    return (ix.exact.has(exact) ? ix.exact.get(exact) : ix.loose.get(looseKey(parts))) || "";
   };
-  PR.refLabel = (id) => (/^\d+[a-z]?$/.test(id) || !/\d{4}[a-z]?$|^r[0-9a-f]{8}$/.test(id) ? "[" + id + "]" : "");
+  /* 参考文献表左边那一列：编号式、字母标签式印着 [13]、[JYW+24]；作者-年份式（键以年份结尾）和程序补的 id 不印 */
+  PR.refLabel = (id) => (id && (/^\d+[a-z]?$/.test(id) || !/\d{4}[a-z]?$|^r[0-9a-f]{8}x*$/.test(id)) ? "[" + id + "]" : "");
 
   function citeLinks(s) {
-    return s.replace(/\[(\d+(?:\s*[,，–-]\s*\d+)*)\]/g, (m, inner) => {
-      const parts = inner.split(/(\s*[,，–-]\s*)/);
-      const linked = parts.map((p) => (/^\d+$/.test(p) && PR.refById && PR.refById[p])
-        ? '<a class="cite" data-ref="' + p + '">' + p + "</a>" : p).join("");
-      return "[" + linked + "]";
+    // Exact reference IDs support numeric and alphanumeric labels, including +.
+    const matches = key => PR.refById && Object.hasOwn(PR.refById, key) && (!PR.citeIndex || PR.citeTarget(key) === key);
+    s = s.replace(/\[([^\]\n]{1,160})\]/g, (raw, inner) => {
+      const parts = inner.split(/(\s*[,，;；–-]\s*)/);
+      const ids = parts.filter((_, i) => i % 2 === 0);
+      if (!ids.some(matches) ||
+          !ids.every(p => /^\d+$/.test(p) || matches(p))) return raw;
+      return "[" + parts.map(p => matches(p) ? citeAnchor(p, p) : p).join("") + "]";
     });
+    // Parenthetical and narrative citations: Smith et al., 2020 or Smith (2020).
+    return s.replace(/(?<![\p{L}\d])([\p{Lu}][\p{L}'’-]+)(?:\s+(?:et al\.|(?:and|&amp;)\s+[\p{Lu}][\p{L}'’-]+))?\s*(?:,\s*|\(\s*)((?:19|20)\d{2}[a-z]?)(\)?)/gu,
+      (raw, author, year) => {
+        const id = PR.citationIndex && PR.citationIndex.get(author.toLowerCase() + ":" + year.toLowerCase());
+        return id ? citeAnchor(id, raw) : raw;
+      });
+  }
+
+  function xref(kind, key, label) {
+    const index = PR.xindex && PR.xindex[kind];
+    return index && Object.hasOwn(index, key) && index[key]
+      ? '<a class="xref" data-kind="' + kind + '" data-key="' + PR.esc(key) + '">' + label + "</a>" : label;
+  }
+
+  // 已译论文里的纯文字仍可跳转；显式 Markdown 链接、代码和公式已经由 tokens 隔开。
+  function legacyXrefs(text) {
+    text = text.replace(/(?:公式|方程|\bEqs?\.|\bEquations?)\s*[（(]\d+(?:\.\d+)*[）)](?:\s*(?:和|与|及|、|或|,|，|and|or)\s*[（(]\d+(?:\.\d+)*[）)])*/gi,
+      (m) => m.replace(/[（(](\d+(?:\.\d+)*)[）)]/g, (label, n) => xref("eq", n, label)));
+    text = text.replace(/公式\s*(\d+)(?![\d.）)])/g, (m, n) => xref("eq", n, m));
+    text = text.replace(/(?<!列)表\s*(\d+)/g, (m, n) => xref("tab", n, m));
+    text = text.replace(/图\s*(\d+)/g, (m, n) => xref("fig", n, m));
+    text = text.replace(/第\s*(\d+(?:\.\d+)*)\s*节/g, (m, n) => xref("sec", n, m));
+    text = text.replace(/附录\s*([A-Z])(?![a-zA-Z])/g, (m, n) => xref("sec", n, m));
+    text = text.replace(/\b(Equations?)\s+(\d+)(?:\s+(and)\s+(\d+))?/g, (m, w, a, and, b) =>
+      w + " " + xref("eq", a, a) + (b ? " " + and + " " + xref("eq", b, b) : ""));
+    text = text.replace(/\bTable\s+(\d+)/g, (m, n) => xref("tab", n, m));
+    text = text.replace(/\bFigure\s+(\d+)/g, (m, n) => xref("fig", n, m));
+    text = text.replace(/\bSection\s+(\d+(?:\.\d+)*)/g, (m, n) => xref("sec", n, m));
+    return text.replace(/\bAppendix\s+([A-Z])\b/g, (m, n) => xref("sec", n, m));
   }
 
   /* AI 回答里偶尔会带出段落编号 [p4-5]、[eq7]，换成读者看得懂的“式 7”“第 4 页” */
@@ -182,34 +280,28 @@
     return s.replace(/\[([a-z]+\d*(?:-[\w-]+)?)\]/g, (m, id) => {
       const b = PR.blockById && PR.blockById[id];
       if (!b) return m;
-      return b.type === "math" && b.tag ? PR.t("（式 {tag}）", { tag: b.tag }) : b.page ? PR.t("（第 {page} 页）", { page: b.page }) : m;
+      return b.type === "math" && b.tag ? PR.t("（式 {tag}）", { tag: PR.esc(b.tag) }) : b.page ? PR.t("（第 {page} 页）", { page: PR.esc(b.page) }) : m;
     });
   }
 
+  /* 脚注标记 [^13]，符号脚注 [^*]、[^†]（∗ 当 * 算）。要在粗体斜体之前保护：[^*] 里的星号不能被当成斜体的一半 */
   const FOOTNOTE = /(?<!\\)\[\^(\d{1,3}|[*∗†‡§¶]{1,3})\]/g;
   const footnoteNum = (n) => String(n).replace(/∗/g, "*");
-  function footnoteRefs(s, opts) {
-    return s.replace(FOOTNOTE, (raw, mark) => {
-      const n = footnoteNum(mark), ix = PR.footnoteIndex, key = opts.footnotePage + ":" + n;
-      const id = ix && (ix.pages.has(key) ? ix.pages.get(key) : ix.all.get(n));
-      const label = "<sup>" + n.replace(/\*/g, "&#42;") + "</sup>";
-      return id ? '<a class="footnote-ref" href="#b-' + PR.esc(id) + '" data-footnote="b-' + PR.esc(id) + '">' + label + "</a>" : label;
+  function footnoteAnchor(mark, opts) {
+    const n = footnoteNum(mark), ix = PR.footnoteIndex, key = opts.footnotePage + ":" + n;
+    const id = ix && (ix.pages.has(key) ? ix.pages.get(key) : ix.all.get(n));
+    const label = "<sup>" + n.replace(/\*/g, "&#42;") + "</sup>";
+    return id ? '<a class="footnote-ref" href="#b-' + PR.esc(id) + '" data-footnote="b-' + PR.esc(id) + '">' + label + "</a>" : label;
+  }
+
+  function maskFootnotes(saved) {
+    saved.text = saved.text.replace(FOOTNOTE, (raw, mark) => {
+      saved.values.push({ raw, footnote: mark });
+      return saved.prefix + (saved.values.length - 1) + "I\uE001";
     });
   }
 
-  function inline(text, opts) {
-    let s = footnoteRefs(blockLabel(PR.esc(text).replace(/\\\$/g, "$")), opts);
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
-    if (opts.cite !== false) s = citeLinks(s);
-    return s.replace(/\n/g, "<br>");
-  }
-
-  /* 一行/一段文字 -> HTML */
-  PR.md = function (text, opts) {
-    opts = opts || {};
-    text = String(text == null ? "" : text);
-    const saved = tokens(text, false);
+  function applySuperscriptNotes(saved, opts) {
     // Some older translations have literal superscripts instead of [^n]. Only use a
     // same-page note after prose. Keep standalone powers, units, code and full TeX intact.
     const noteHere = n => PR.footnoteIndex?.pages.get(opts.footnotePage + ":" + n);
@@ -226,123 +318,202 @@
         return noteHere(num) && inProse(str, at) ? "[^" + num + "]" : raw;
       });
     }
-    return restore(inline(saved.text, opts), saved, false, opts);
-  };
-
-  /* 行间公式先拆出来，再按空行分段；已有回答的 \[...\] 也能显示，不需要改记录。 */
-  PR.mdBlocks = function (text, opts) {
-    const saved = tokens(String(text || "").trim(), true);
-    const html = saved.text.split(saved.blocks).map((part, i) => i % 2 ? tokenHtml(saved.values[part], true, opts) :
-      part.split(/\n\s*\n/).map((p) => para(p, opts)).join("")).join("");
-    return restore(html, saved, false, opts);
-  };
-
-  function isTableDelimiter(line) {
-    const trimmed = (line || "").trim();
-    if (!trimmed.includes("-") || !trimmed.includes("|")) return false;
-    let parts = trimmed.split("|");
-    if (trimmed.startsWith("|")) parts.shift();
-    if (trimmed.endsWith("|")) parts.pop();
-    if (parts.length === 0) return false;
-    return parts.every((p) => /^\s*:?-+:?\s*$/.test(p));
   }
 
-  function splitTableRow(line) {
-    let s = (line || "").trim();
-    const saved = tokens(s, false);
-    s = saved.text;
-    s = s.replace(/\\\|/g, "\uE002");
-    if (s.startsWith("|")) s = s.slice(1);
-    if (s.endsWith("|")) s = s.slice(0, -1);
-    return s.split("|").map((cell) => {
-      let c = cell.trim();
-      c = c.replace(/\uE002/g, "|");
-      return restore(c, saved, true);
-    });
+  function renderPlainSegment(chunk, opts) {
+    if (!chunk) return "";
+    let s = blockLabel(PR.esc(chunk));
+    if (opts.xref !== false) s = legacyXrefs(s);
+    if (opts.cite !== false) s = citeLinks(s);
+    return s;
   }
 
-  function parseAlign(delimLine) {
-    return splitTableRow(delimLine).map((col) => {
-      const c = col.trim();
-      const left = c.startsWith(":");
-      const right = c.endsWith(":");
-      if (left && right) return "center";
-      if (right) return "right";
-      if (left) return "left";
-      return "";
-    });
+  function renderPlainText(text, env) {
+    const saved = env?.saved, opts = env?.inLink ? { cite: false, xref: false, inLink: true } : env?.opts || {};
+    if (!saved) return renderPlainSegment(text, opts);
+    let html = "", start = 0;
+    for (const match of text.matchAll(saved.markers)) {
+      html += renderPlainSegment(text.slice(start, match.index), opts);
+      const token = saved.values[match[1]];
+      html += token ? tokenHtml(token, match[2] === "B", opts) : PR.esc(match[0]);
+      start = match.index + match[0].length;
+    }
+    return html + renderPlainSegment(text.slice(start), opts);
   }
 
-  function tableHtml(headerLine, delimLine, dataLines, opts) {
-    const align = parseAlign(delimLine);
-    const getStyle = (i) => (align[i] ? ' style="text-align:' + align[i] + '"' : "");
-    const headCells = splitTableRow(headerLine);
-    const head = "<tr>" + headCells.map((c, i) => "<th" + getStyle(i) + ">" + PR.md(c, opts) + "</th>").join("") + "</tr>";
-    const colCount = headCells.length;
-    const rows = dataLines.map((rowLine) => {
-      const cells = splitTableRow(rowLine);
-      while (cells.length < colCount) cells.push("");
-      return "<tr>" + cells.slice(0, colCount).map((c, i) => "<td" + getStyle(i) + ">" + PR.md(c, opts) + "</td>").join("") + "</tr>";
-    }).join("");
-    return '<div class="tbl-wrap"><table class="tbl"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
+  function prepareBlockMarkdown(saved) {
+    let text = saved.text;
+    // 中文顿号编号或实心圆点列表（如 “1、 第一步”“• 要点”）转为标准列表语法
+    text = text.replace(/^([ \t]*(?:>[ \t]*)*)(\d+)、[ \t]+/gm, "$1$2. ").replace(/^([ \t]*(?:>[ \t]*)*)•[ \t]+/gm, "$1- ");
+    // 行间块标记（$$...$$、\[...\]、围栏代码块）占独立行，便于在列表/引用内正确成块
+    const blockRe = new RegExp("(" + saved.prefix + "\\d+B\\uE001)", "g");
+    return text.split("\n").map((line) => {
+      if (!blockRe.test(line)) return line;
+      blockRe.lastIndex = 0;
+      if (line.includes("|") && !/^\s*\uE000+\d+B\uE001\s*$/.test(line)) return line;
+      const listMatch = line.match(/^([ \t]*(?:>[ \t]*)*)((?:[-+*]|\d{1,9}[.)])[ \t]+)/);
+      const contPrefix = listMatch
+        ? listMatch[1] + " ".repeat(listMatch[2].length)
+        : (line.match(/^([ \t]*(?:>[ \t]*)+|[ \t]+)/) || ["", ""])[1];
+      const prefixOnlyRe = /^([ \t]*(?:>[ \t]*)*)$/;
+      return line.replace(blockRe, (tok, _g, off) => {
+        const before = line.slice(0, off);
+        const after = line.slice(off + tok.length);
+        const needBefore = before.trim() && !prefixOnlyRe.test(before);
+        const needAfter = after.trim();
+        return (needBefore ? "\n" + contPrefix : "") + tok + (needAfter ? "\n" + contPrefix : "");
+      });
+    }).join("\n");
   }
 
-  function para(p, opts) {
-    p = p.trim();
-    if (!p) return "";
+  let mdEngine = null;
+  function markdown() {
+    if (mdEngine) return mdEngine;
+    if (!PR.MarkdownIt) return null;
+    const md = new PR.MarkdownIt({ html: false, breaks: true, linkify: false });
+    md.validateLink = (url) => /^(https?:\/\/|mailto:|#)/i.test(String(url || "").trim());
+    // Paper images come from the reader's media model. Markdown stays inert
+    // until the reader chooses to open an external link.
+    md.disable("image");
 
-    // 1. 表格（Markdown GFM 表格：表头 + 分隔行 + 数据行）
-    const lines = p.split("\n");
-    const dIdx = lines.findIndex((l, idx) => idx >= 1 && isTableDelimiter(l) && lines[idx - 1].includes("|"));
-    if (dIdx >= 1) {
-      const before = lines.slice(0, dIdx - 1);
-      const headerLine = lines[dIdx - 1];
-      const delimLine = lines[dIdx];
-      let endIdx = dIdx + 1;
-      while (endIdx < lines.length && lines[endIdx].includes("|") && lines[endIdx].trim()) {
-        endIdx++;
+    const StateInline = md.inline.State;
+    if (!StateInline.prototype._erCjkPatched) {
+      const origScan = StateInline.prototype.scanDelims;
+      const isCjkOrFull = (c) => (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF) || (c >= 0x20000 && c <= 0x2FA1F);
+      const isCjkPunct = (c) => (c >= 0x2010 && c <= 0x2027) || (c >= 0x3000 && c <= 0x303F) || (c >= 0xFF01 && c <= 0xFF0F) || (c >= 0xFF1A && c <= 0xFF20) || (c >= 0xFF3B && c <= 0xFF40) || (c >= 0xFF5B && c <= 0xFF65);
+      const isSpace = (c) => c === 0x20 || c === 0x09 || c === 0x0A || c === 0x0D || c === 0x3000;
+      const codePointBefore = (src, index) => {
+        if (index <= 0) return 0x20;
+        const c = src.charCodeAt(index - 1);
+        if (c >= 0xDC00 && c <= 0xDFFF && index >= 2) {
+          const h = src.charCodeAt(index - 2);
+          if (h >= 0xD800 && h <= 0xDBFF) return 0x10000 + ((h - 0xD800) << 10) + (c - 0xDC00);
+        }
+        return c;
+      };
+      StateInline.prototype.scanDelims = function (start, canSplitWord) {
+        const res = origScan.call(this, start, canSplitWord);
+        const marker = this.src.charCodeAt(start);
+        if (marker !== 0x2A && marker !== 0x5F) return res;
+        let pos = start;
+        while (pos < this.posMax && this.src.charCodeAt(pos) === marker) pos++;
+        const prev = codePointBefore(this.src, start);
+        const next = pos < this.posMax ? this.src.codePointAt(pos) : 0x20;
+        const prevCjkP = isCjkPunct(prev), nextCjkP = isCjkPunct(next);
+        const prevCjk = isCjkOrFull(prev) && !prevCjkP;
+        const nextCjk = isCjkOrFull(next) && !nextCjkP;
+        if (prevCjk && !isSpace(next) && nextCjkP) res.can_open = true;
+        if (nextCjk && !isSpace(prev) && prevCjkP) res.can_close = true;
+        if (nextCjkP && !isSpace(prev)) res.can_open = true;
+        if (prevCjkP && !isSpace(next)) res.can_close = true;
+        if (marker === 0x2A && prevCjk && nextCjk) { res.can_open = true; res.can_close = true; }
+        return res;
+      };
+      StateInline.prototype._erCjkPatched = true;
+    }
+
+    md.block.ruler.before("code", "er_block", function (state, startLine, _endLine, silent) {
+      const pos = state.bMarks[startLine] + state.tShift[startLine];
+      const max = state.eMarks[startLine];
+      const line = state.src.slice(pos, max).trim();
+      const saved = state.env?.saved;
+      if (!saved || !line.startsWith(saved.prefix) || !/^\d+B\uE001$/.test(line.slice(saved.prefix.length))) return false;
+      if (silent) return true;
+      const token = state.push("er_block", "", 0);
+      token.content = line;
+      token.map = [startLine, startLine + 1];
+      state.line = startLine + 1;
+      return true;
+    }, { alt: ["paragraph", "reference", "blockquote", "list"] });
+
+    md.renderer.rules.er_block = (toks, idx, _options, env) => renderPlainText(toks[idx].content, env) + "\n";
+    md.renderer.rules.heading_open = (toks, idx, options, _env, self) => {
+      toks[idx].attrJoin("class", "md-h");
+      return self.renderToken(toks, idx, options);
+    };
+    md.renderer.rules.table_open = () => '<div class="tbl-wrap"><table class="tbl">\n';
+    md.renderer.rules.table_close = () => "</table></div>\n";
+    const rawMarkers = (text, env) => env?.saved
+      ? text.replace(env.saved.markers, (m, i) => env.saved.values[i]?.raw ?? m)
+      : text;
+    for (const type of ["code_block", "code_inline", "fence"]) {
+      const defaultRender = md.renderer.rules[type];
+      md.renderer.rules[type] = (toks, idx, options, env, self) => {
+        const token = toks[idx];
+        token.content = rawMarkers(token.content, env);
+        return defaultRender(toks, idx, options, env, self);
+      };
+    }
+    md.renderer.rules.link_open = (toks, idx, options, env, self) => {
+      const token = toks[idx], href = token.attrGet("href") || "";
+      if (!href.startsWith("#")) {
+        token.attrJoin("class", "external-link");
+        token.attrSet("target", "_blank");
+        token.attrSet("rel", "noopener noreferrer");
       }
-      const dataLines = lines.slice(dIdx + 1, endIdx);
-      const after = lines.slice(endIdx);
-      return (before.length ? para(before.join("\n"), opts) : "") +
-        tableHtml(headerLine, delimLine, dataLines, opts) +
-        (after.length ? para(after.join("\n"), opts) : "");
-    }
+      const title = token.attrGet("title");
+      if (title) token.attrSet("title", rawMarkers(title, env));
+      env.inLink = true;
+      return self.renderToken(toks, idx, options);
+    };
+    md.renderer.rules.link_close = (toks, idx, options, env, self) => {
+      env.inLink = false;
+      return self.renderToken(toks, idx, options);
+    };
+    md.renderer.rules.text = (toks, idx, _options, env) => renderPlainText(toks[idx].content, env);
 
-    // 2. 引用块（> 开头）
-    const qIdx = lines.findIndex((l) => /^\s*>/.test(l));
-    if (qIdx >= 0) {
-      let qEnd = qIdx;
-      while (qEnd < lines.length && /^\s*>/.test(lines[qEnd])) qEnd++;
-      const before = lines.slice(0, qIdx);
-      const qText = lines.slice(qIdx, qEnd).map((l) => l.replace(/^\s*>\s?/, "")).join("\n");
-      const after = lines.slice(qEnd);
-      return (before.length ? para(before.join("\n"), opts) : "") +
-        "<blockquote>" + para(qText, opts) + "</blockquote>" +
-        (after.length ? para(after.join("\n"), opts) : "");
-    }
+    md.core.ruler.after("inline", "er_task_list", (state) => {
+      const toks = state.tokens;
+      for (let i = 2; i < toks.length; i++) {
+        if (toks[i].type !== "inline" || toks[i - 1].type !== "paragraph_open" || toks[i - 2].type !== "list_item_open") continue;
+        const m = toks[i].content.match(/^\[([ xX])\]\s+/);
+        if (!m || !toks[i].children || !toks[i].children.length || toks[i].children[0].type !== "text") continue;
+        const first = toks[i].children[0];
+        if (!/^\[([ xX])\]\s+/.test(first.content)) continue;
+        first.content = first.content.replace(/^\[([ xX])\]\s+/, "");
+        toks[i - 2].attrJoin("class", "task-list-item");
+        const cb = new state.Token("html_inline", "", 0);
+        cb.content = '<input type="checkbox" disabled' + (m[1].toLowerCase() === "x" ? " checked" : "") + "> ";
+        toks[i].children.unshift(cb);
+      }
+    });
 
-    // 3. 标题
-    const hIdx = lines.findIndex((l) => /^#{1,6}\s+.+$/.test(l));
-    if (hIdx >= 0) {
-      const h = lines[hIdx].replace(/^#{1,6}\s+/, "");
-      return (hIdx ? para(lines.slice(0, hIdx).join("\n"), opts) : "") +
-        '<p class="md-h">' + PR.md(h, opts) + "</p>" +
-        (hIdx + 1 < lines.length ? para(lines.slice(hIdx + 1).join("\n"), opts) : "");
-    }
-
-    // 4. 列表：从某行起每行都以 “- ”“* ”或“1. ”开头（AI 的回答常用“引子：\n- …\n- …”）
-    const isItem = (l) => /^\s*([-*•]|\d+[.、)])\s+/.test(l);
-    const k = lines.findIndex(isItem);
-    if (k >= 0 && lines.slice(k).every(isItem)) {
-      const ordered = /^\s*\d/.test(lines[k]);
-      const start = ordered ? lines[k].match(/^\s*(\d+)/)[1] : "";
-      return (k ? "<p>" + PR.md(lines.slice(0, k).join("\n"), opts) + "</p>" : "") + (ordered ? '<ol' + (start === "1" ? "" : ' start="' + start + '"') + '>' : "<ul>") +
-        lines.slice(k).map((l) => "<li>" + PR.md(l.replace(/^\s*([-*•]|\d+[.、)])\s+/, ""), opts) + "</li>").join("") + (ordered ? "</ol>" : "</ul>");
-    }
-
-    return "<p>" + PR.md(p, opts) + "</p>";
+    mdEngine = md;
+    return mdEngine;
   }
+
+  /* 最小兜底：极简测试环境未加载 markdown-it.js 时保持基础渲染 */
+  function fallbackInline(text, opts) {
+    let s = renderPlainSegment(text.replace(/\\\$/g, "$"), opts);
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    return s.replace(/\n/g, "<br>");
+  }
+
+  /* 一行/一段文字 -> HTML */
+  PR.md = function (text, opts) {
+    opts = opts || {};
+    text = String(text == null ? "" : text);
+    const saved = tokens(text, false);
+    applySuperscriptNotes(saved, opts);
+    maskFootnotes(saved);
+    const md = markdown();
+    return md ? md.set({ linkify: opts.linkify === true }).renderInline(saved.text, { saved, opts }) : restore(fallbackInline(saved.text, opts), saved, opts);
+  };
+
+  /* 块级 Markdown（AI 对话、页边讨论、笔记预览） */
+  PR.mdBlocks = function (text, opts) {
+    opts = opts || {};
+    const src = String(text || "").trim();
+    if (!src) return "";
+    const saved = tokens(src, true);
+    maskFootnotes(saved);
+    const md = markdown();
+    return md
+      ? md.set({ linkify: false }).render(prepareBlockMarkdown(saved), { saved, opts })
+      : saved.text.split(saved.blocks).map((part, i) => (i % 2 ? tokenHtml(saved.values[part], true, opts) :
+          part.split(/\n\s*\n/).map((p) => (p.trim() ? "<p>" + restore(fallbackInline(p.trim(), opts), saved, opts) + "</p>" : "")).join(""))).join("");
+  };
 
   /* 去掉标记的纯文字，给目录、列表摘要用 */
   PR.plain = (text) => {
