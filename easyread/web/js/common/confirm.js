@@ -38,7 +38,9 @@
         (withInput ? '<input class="input cf-input" maxlength="' + (o.max || 60) + '" placeholder="' + PR.esc(o.placeholder || "") + '">' : "") +
         '<div class="cf-acts"><button class="btn sm" data-cf="no">' + PR.t("取消") + '</button>' +
         (o.alt && !withInput ? '<button class="btn sm line" data-cf="alt"' + (o.altDisabled ? ' disabled title="' + PR.esc(o.altDisabled) + '"' : "") + '>' + PR.esc(o.alt) + "</button>" : "") + '<button class="btn sm ' + (o.danger ? "danger-fill" : "accent") + '" data-cf="ok">' + PR.esc(o.ok || PR.t("确定")) + "</button></div>");
-      (document.querySelector?.("dialog[open]") || document.body).appendChild(box);
+      const modals = document.querySelectorAll?.("dialog:modal");
+      const host = (modals && modals.length ? modals[modals.length - 1] : document.querySelector?.("dialog:modal")) || document.body;
+      host.appendChild(box);
       const inp = box.querySelector(".cf-input");
       if (inp) inp.value = o.value || "";
       place(box, o.center ? null : o.at || PR.lastMenuAt);

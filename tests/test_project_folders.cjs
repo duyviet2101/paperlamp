@@ -283,7 +283,7 @@ test("confirm popover attaches to open modal dialog rather than document.body", 
     PR,
     document: {
       body: { appendChild(el) { bodyChildren.push(el); } },
-      querySelector: sel => (sel === "dialog[open]" ? modalDlg : null),
+      querySelector: sel => (sel === "dialog:modal" ? modalDlg : null),
       addEventListener() {},
       removeEventListener() {},
     },
