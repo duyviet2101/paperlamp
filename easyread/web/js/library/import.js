@@ -31,7 +31,9 @@
       '<label class="field"><span>' + PR.t("链接、arXiv 编号、DOI 或论文标题") + '</span><div class="inline"><input class="input" id="arxivRef" placeholder="' + PR.t("2411.00640 · 10.18653/v1/N19-1423 · 论文网页链接 · 论文标题") + '">' +
       '<button class="btn accent" id="arxivGo">' + PR.t("导入") + "</button></div></label>" +
       '<div class="imp-bulk"><button class="linkish" id="folderGo">' + PR.icon("folder", "sm") + PR.t("导入整个文件夹") + "</button>" +
-      '<button class="linkish" id="zoteroGo">' + PR.icon("upload", "sm") + PR.t("从 Zotero 迁移整个文献库") + "</button></div>" +
+      '<button class="linkish" id="zoteroGo">' + PR.icon("upload", "sm") + PR.t("从 Zotero 迁移整个文献库") + "</button>" +
+      '<span class="imp-sync-grp"><button class="linkish" id="zoteroSync" title="' + PR.esc(PR.t("同步 Zotero")) + '">' + PR.icon("sync", "sm") + PR.t("同步 Zotero") + '</button>' +
+      '<button class="imp-icon-btn" id="zoteroSyncSettings" title="' + PR.esc(PR.t("設定 Zotero 同步")) + '" aria-label="' + PR.esc(PR.t("設定 Zotero 同步")) + '">' + PR.icon("gear", "sm") + "</button></span></div>" +
       '<div class="imp-opts"><span class="imp-lbl">' + PR.t("导入后") + '</span><div class="seg" id="afterSeg">' + AFTER.map(([k, l, tip]) => '<button data-after="' + k + '" title="' + PR.esc(tip) + '" class="' + (after === k ? "on" : "") + '"' + (off && k !== "none" ? " disabled" : "") + ">" + l + "</button>").join("") + "</div>" +
         '<select class="input imp-target" id="impTarget" title="' + PR.t("译成哪种语言") + '"' + (after === "translate" ? "" : " hidden") + ">" + PR.opt(PR.TARGETS, PR.target) + "</select></div>" +
       '<p class="hint" id="enTargetHint"' + (after === "translate" && PR.target === "en" ? "" : " hidden") + '>' + PR.t("原文本来就是英文的话，选“读英文原文”就行，不用翻译，更省用量。") + "</p>" +
@@ -77,6 +79,8 @@
     if (e.target.closest("#arxivGo")) importRef(PR.$("#arxivRef").value);
     if (e.target.closest("#impEngine")) { close(); PR.openSettings(); }
     if (e.target.closest("#zoteroGo")) { close(); PR.openZotero(); }
+    if (e.target.closest("#zoteroSync")) { close(); PR.openZoteroSync(); }
+    if (e.target.closest("#zoteroSyncSettings")) { close(); PR.openZotero(true); }
     if (e.target.closest("#folderGo")) { close(); PR.openFolderImport(); }
     const a = e.target.closest("[data-after]");
     if (a && !a.disabled) {
@@ -106,11 +110,25 @@
   PR.$("#importBtn").onclick = () => PR.openImport();
   PR.$("#fileInput").addEventListener("change", (e) => { importFiles(Array.from(e.target.files)); e.target.value = ""; });
 
+  PR.confirmMineruCloudUpload = async function () {
+    if (!(L && L.mineruCloud) || PR.ls.get("easyread-mineru-cloud-ack", false) === true) return true;
+    const ok = await PR.confirm({
+      title: PR.t("雲端解析模式提醒"),
+      body: PR.t("您目前使用的是雲端解析模式，檔案將傳送至外部伺服器處理，請確認檔案不包含機密或敏感個資。"),
+      ok: PR.t("我已確認，繼續上傳"),
+      center: true,
+    });
+    if (!ok) return false;
+    PR.ls.set("easyread-mineru-cloud-ack", true);
+    return true;
+  };
+
   async function importFiles(files) {
     const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
     if (!pdfs.length) return PR.toast(PR.t("只支持 PDF 文件"));
     close();
     let o = opts();
+    if (o.translate && !(await PR.confirmMineruCloudUpload())) return;
     // 一次拖进来很多篇：默认先只导入，免得按上次的设置把额度一下子用光
     if (pdfs.length > BULK && o.translate) {
       const pick = await PR.confirm({
@@ -137,10 +155,11 @@
   async function importRef(ref) {
     ref = (ref || "").trim();
     if (!ref) return;
+    const o = opts();
+    if (o.translate && !(await PR.confirmMineruCloudUpload())) return;
     const btn = PR.$("#arxivGo");
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> ' + PR.t("查找中"); }
     else PR.toast('<span class="spin"></span> ' + PR.t("正在查找并下载 {ref}", { ref: PR.esc(ref) }), null, 60000);
-    const o = opts();
     try {
       const r = await PR.api("/api/import-url", { method: "POST", body: { ref, translate: o.translate, read: o.read, model: o.model, scope: o.scope, target: o.target } });
       close();

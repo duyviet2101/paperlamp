@@ -19,7 +19,7 @@
     const b = PR.blockById[id];
     if (!b) return [];
     const keys = PR.blockKeys(b);
-    const hasEn = PR.hasZh(b) && (b.en || b.caption_en || b.image_en || (b.items || []).some((i) => i.en));  // 只读原文、没译的块正文就是英文
+    const hasEn = PR.hasZh(b) && (b.en || b.caption_en || (b.items || []).some((i) => i.en));  // 只读原文、没译的块正文就是英文
     const list = [
       { k: "note", label: PR.t("笔记"), icon: "note", fn: () => PR.startNote({ anchor: id }) },
       { k: "question", label: PR.t("提问"), icon: "question", fn: () => PR.startNote({ anchor: id, kind: "question" }) },
@@ -28,6 +28,9 @@
     if (hasEn && PR.feature("en")) list.push({ k: "en", label: (PR.originalFirst() && PR.prefs.mode !== "bi" ? PR.t("译文") : PR.t("原文")), icon: "en", fn: () => PR.toggleEn(id) });
     if (keys.length && PR.feature("edit")) list.push({ k: "edit", label: PR.t("改译文"), icon: "edit", fn: () => { if (PR.originalFirst()) PR.toggleEn(id, true); const zh = PR.$("#b-" + CSS.escape(id) + " .zh[data-key]"); zh && PR.editZh(zh); } });
     if (b.page && PR.feature("pages")) list.push({ k: "page", label: PR.t("PDF p.{page}", { page: b.page }), icon: "page", fn: () => PR.openPage(b.page, id) });
+    if (b.type === "figure" && PR.store && PR.store.mode === "server" && PR.cropFigure) list.push({ k: "crop", label: PR.t("重新截取图片"), icon: "edit", fn: () => PR.cropFigure(id) });
+    if (b.type === "table" && PR.canAsk && PR.canAsk()) list.push({ k: "retab", label: PR.t("重新解析表格"), icon: "table", fn: () => retranslateTable(id) });
+    if (b.type === "figure" && PR.pinDockFigure) list.push({ k: "pinfig", label: PR.t("在侧栏打开"), icon: "page", menuOnly: true, fn: () => PR.pinDockFigure(id) });
     // 重译花 token、容易误点：默认关，开了也只放在“⋯”菜单里
     if (keys.length && PR.canAsk() && PR.feature("retranslate")) list.push({ k: "redo", label: PR.t("让模型重译这段…"), icon: "redo", menuOnly: true, fn: () => retranslate(id) });
     list.forEach((a) => { a.kbd = PR.keyOf ? PR.keyOf(a.k) : ""; });
@@ -90,7 +93,7 @@
   }
   function copyBlock(id, lang) {
     const b = PR.blockById[id];
-    const t = lang === "en" ? ([b.en, b.caption_en, b.image_en, ...(b.items || []).map((i) => i.en)].filter(Boolean).join("\n")) : PR.blockKeys(b).map(PR.textFor).join("\n");
+    const t = lang === "en" ? ([b.en, b.caption_en, ...(b.items || []).map((i) => i.en)].filter(Boolean).join("\n")) : PR.blockKeys(b).map(PR.textFor).join("\n");
     navigator.clipboard.writeText(PR.plain(t || (b.tex ? "$$" + b.tex + "$$" : ""))).then(() => PR.toast(PR.t("已复制")));
   }
 
@@ -122,7 +125,11 @@
     const host = t.closest(".blk");
     const id = host && host.dataset.id;
     const b = PR.blockById[id];
-    if (t.dataset.t === "page" && b) PR.openPage(b.page, id);
+    if (t.dataset.t === "page" && b) {
+      if (!PR.hasPageImage || PR.hasPageImage(b.page)) PR.openPage(b.page, id);
+      else PR.toast(PR.t("此版本未收錄原頁圖"));
+    }
+    if (t.dataset.t === "reparse-table" && b && b.type === "table") retranslateTable(id, t);
     if (t.dataset.t === "pin") host.classList.toggle("notes-open");
     if (t.dataset.t === "stale") PR.showStale(t.closest(".zh"));
     if (t.dataset.t === "retry-failed") PR.api("/api/p/" + PR.pid + "/translate", { method: "POST", body: { failed: true } }).then(() => { PR.toast(PR.t("正在重试，译好后自动替换")); PR.poll(); });
@@ -152,11 +159,52 @@
       } catch (err) { el.classList.remove("busy"); PR.toast(PR.t("没能提交：{msg}", { msg: PR.esc(err.message) })); }
     };
   }
+  function retranslateTable(id, anchorEl) {
+    const el = document.getElementById("b-" + id);
+    if (!el) return;
+    const anchor = anchorEl || el.querySelector(".tbl-reparse-btn") || el.querySelector(".tbl-wrap") || el;
+    PR.popover(anchor, '<div class="hd">' + PR.t("讓模型重新解析這個表格") + "</div>" +
+      '<textarea class="input" id="rtTableHint" rows="3" placeholder="' + PR.esc(PR.t("可輸入調整要求（選填），例如：修正雙層表頭順序、將 Training Steps 置於上方、上下標改用 $TeX$、或將表頭翻成中文")) + '"></textarea>' +
+      '<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn sm" data-rt="cancel">' + PR.t("取消") + '</button><button class="btn sm accent" data-rt="go">' + PR.t("送出重新解析") + "</button></div>", { sticky: true, wide: true });
+    setTimeout(() => { const inp = PR.$("#rtTableHint"); inp && inp.focus(); }, 30);
+    const submit = async () => {
+      const inp = PR.$("#rtTableHint");
+      const hint = inp ? inp.value.trim() : "";
+      PR.hidePopover();
+      el.classList.add("busy");
+      try {
+        await PR.ask("retranslate-table", { key: id, hint });
+        PR.toast(PR.t("正在重新解析表格，完成後會自動更新"));
+      } catch (err) {
+        el.classList.remove("busy");
+        PR.toast(PR.t("没能提交：{msg}", { msg: PR.esc(err.message) }));
+      }
+    };
+    PR.$("#popover").onclick = (ev) => {
+      const b = ev.target.closest("[data-rt]");
+      if (!b) return;
+      if (b.dataset.rt === "go") submit();
+      else PR.hidePopover();
+    };
+    PR.$("#popover").onkeydown = (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); submit(); }
+    };
+  }
   PR.on("job-finished", (j) => {
-    if (j.kind !== "retranslate") return;
+    if (j.kind !== "retranslate" && j.kind !== "retranslate-table") return;
     const id = (j.key || "").split("#")[0];
     const el = document.getElementById("b-" + id);
     el && el.classList.remove("busy");
+    if (j.kind === "retranslate-table") {
+      if (j.state === "error") PR.toast(PR.t("表格重新解析失敗：{msg}", { msg: PR.esc(j.message) }));
+      else {
+        PR.renderBlock && PR.renderBlock(id);
+        PR.applyMarks && PR.applyMarks(id);
+        PR.toast(PR.t("表格已重新解析"));
+        setTimeout(() => { const n = document.getElementById("b-" + id); n && n.classList.add("flash"); }, 300);
+      }
+      return;
+    }
     if (j.state === "error") PR.toast(PR.t("重译失败：{msg}", { msg: PR.esc(j.message) }));
     else { PR.toast(PR.t("这段已重译")); setTimeout(() => { const n = document.getElementById("b-" + id); n && n.classList.add("flash"); }, 300); }
   });
@@ -167,7 +215,13 @@
     const a = e.target.closest && e.target.closest("a.cite, a.xref");
     if (!a) return;
     clearTimeout(hoverT);
-    hoverT = setTimeout(() => PR.popover(a, refCard(a)), 180);
+    hoverT = setTimeout(() => {
+      if (a.classList.contains("xref") && a.dataset.kind === "fig" && PR.media) {
+        const b = PR.blockById[PR.xindex[a.dataset.kind][a.dataset.key]];
+        if (b && b.type === "figure") { PR.media.hover(a, b); return; }
+      }
+      PR.popover(a, refCard(a));
+    }, 180);
   });
   document.addEventListener("mouseout", (e) => { if (e.target.closest && e.target.closest("a.cite, a.xref")) { clearTimeout(hoverT); PR.hidePopoverSoon(); } });
   document.addEventListener("click", (e) => {

@@ -93,14 +93,24 @@
   PR.on("remote", (changed) => {
     if (changed.includes("job")) PR.renderJobState();
     const after = () => {
-      if (changed.includes("paper") || changed.includes("reader") || changed.includes("item")) {
+      const needPaper = changed.includes("paper") || (changed.includes("reader") && S.readerEditsChanged);
+      if (needPaper) {
         PR.rerenderKeepingPlace();
         PR.updateTitle();
-    PR.updateKeyTitles && PR.updateKeyTitles();
+        PR.updateKeyTitles && PR.updateKeyTitles();
         if (changed.includes("item") && PR.renderPaperHead) PR.renderPaperHead();
-      } else if (changed.includes("job")) {
-        const pend = PR.$(".pending-pages .pending, .page-cap");
-        if (pend || (S.job || {}).state === "confirm") PR.rerenderKeepingPlace();
+      } else {
+        if (changed.includes("item")) {
+          PR.updateTitle();
+          PR.renderPaperHead && PR.renderPaperHead();
+        }
+        if (changed.includes("job")) {
+          if (PR.renderPendingState) PR.renderPendingState();
+          else {
+            const pend = PR.$(".pending-pages .pending, .page-cap");
+            if (pend || (S.job || {}).state === "confirm") PR.rerenderKeepingPlace();
+          }
+        }
       }
       PR.applyMarks(); PR.renderMargin();
       if (PR.notesPanelOpen()) PR.renderNotesPanel();
@@ -138,7 +148,10 @@
     if (PR.store.mode === "static") PR.$("#backBtn").style.display = "none";
     else PR.libraryNav.readerBack(PR.pid);
     PR.applyFeatures();
+    const dockToggle = PR.$('[data-act="dock"]');
+    if (dockToggle) dockToggle.disabled = false;
     PR.updateTitle();
+    PR.updateKeyTitles && PR.updateKeyTitles();
     PR.ls.get("pr-seen-" + PR.paperKey, (S.discussion.entries || []).map((e) => e.id)).forEach((id) => seen.add(id));
     PR.ls.set("pr-seen-" + PR.paperKey, Array.from(seen));
     PR.renderPaper();
@@ -150,14 +163,19 @@
     PR.renderJobState();
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", PR.debounce(() => { PR.fitWide(); PR.renderMargin(); }, 150));
-    if (document.fonts) document.fonts.ready.then(() => { PR.fitWide(null, true); PR.layoutMargin(); });
+    window.addEventListener("resize", PR.debounce(() => {
+      if (!PR.$("#paper")?.clientWidth) return;
+      PR.fitWide();
+      PR.renderMargin();
+    }, 150));
+    if (document.fonts) document.fonts.ready.then(() => { PR.fitWide(null, true); PR.layoutMargin({ instant: true }); });
     // 正文变宽变窄（最大化、贴边分屏只来一次 resize，那时版面可能还没变完）就重新缩放宽公式
     let paperW = 0;
     new ResizeObserver(PR.debounce(() => {
       const w = PR.$("#paper").clientWidth;
+      if (!w) return;
       if (w !== paperW) { paperW = w; PR.fitWide(); }
-      PR.layoutMargin();
+      PR.layoutMargin({ instant: true });
     }, 80)).observe(PR.$("#paper"));
     PR.startPolling();
 

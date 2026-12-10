@@ -38,7 +38,9 @@ def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | N
     meta = paper.get("meta", {})
     blocks = paper.get("blocks", [])
     lines = [f"論文：《{meta.get('title_zh') or ''}》{meta.get('title_en') or ''}，{meta.get('authors', '')[:200]}。"]  # i18n-ok
-    abstract = next((_block_text(b) for b in blocks if b.get("role") == "abstract"), "")
+    abstract = "\n".join(
+        _block_text(b) for b in blocks if b.get("role") == "abstract" and b.get("type") != "heading"
+    ).strip()
     if abstract:
         lines.append("摘要：" + abstract[:1500])  # i18n-ok
     idx = next((i for i, b in enumerate(blocks) if b.get("id") == anchor), None)
@@ -181,7 +183,7 @@ def prompt(ws: Workspace, messages: list[dict], anchor: str | None, quote: str, 
     want, colors = wants_marks(ask)
     marks = _marks(ws, colors) if want else _marks_summary(ws)
     meta = ws.load("paper").get("meta") or {}
-    style = (answer_styles.STE100_INSTRUCTIONS if answer_style == answer_styles.STE100
+    style = (answer_styles.ste100_instructions(meta) if answer_style == answer_styles.STE100
              else langs.reply_language_rule(meta) + "，直接、具體，能舉例就舉例。\n")  # i18n-ok
     if answer_style == answer_styles.XRAY:
         style += answer_styles.XRAY_INSTRUCTIONS

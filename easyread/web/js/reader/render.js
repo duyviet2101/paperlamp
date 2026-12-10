@@ -11,25 +11,24 @@
     const b = PR.blockById[id];
     if (!b) return ["", ""];
     if (field === "caption") return [b.caption_zh || "", b.caption_en || ""];
-    if (field === "image") return [b.image_zh || "", b.image_en || ""];
     if (field != null && /^\d+$/.test(field)) { const it = (Array.isArray(b.items) ? b.items : [])[+field] || {}; return [it.zh || "", it.en || ""]; }
     return [b.zh || "", b.en || ""];
   }
   PR.agentText = function (key) { const [zh, en] = fields(key); return zh || en; };
   /* 这处还没有译文、正文排的是英文原文（只读原文） */
   PR.isEnKey = function (key) { const [zh, en] = fields(key); return !zh && !!en && !PR.editOf(key); };
-  PR.hasZh = (b) => !!(b.zh || b.caption_zh || b.image_zh || (Array.isArray(b.items) && b.items.some((i) => i && i.zh)));
+  PR.hasZh = (b) => !!(b.zh || b.caption_zh || (Array.isArray(b.items) && b.items.some((i) => i && i.zh)));
   PR.editOf = function (key) { const e = (S.reader.edits || {})[key]; return e && e.zh != null ? e : null; };
   PR.textFor = function (key) { const e = PR.editOf(key); return e ? e.zh : PR.agentText(key); };
   PR.isStale = function (key) { const e = PR.editOf(key); return !!(e && e.base && e.base !== PR.hashText(PR.agentText(key))); };
   PR.blockKeys = function (b) {
     if (b.type === "list") return (Array.isArray(b.items) ? b.items : []).map((_, i) => b.id + "#" + i);
-    if (b.type === "table") return [b.id + "#caption"];
-    if (b.type === "figure") return [b.id + "#caption"];
+    if (b.type === "table" || b.type === "figure") return [b.id + "#caption"];
     if (b.type === "math" || b.type === "references" || b.type === "note") return [];
     return [b.id];
   };
 
+  let missingReferences = null;
   function buildIndex() {
     if (PR.buildFootnoteIndex) PR.buildFootnoteIndex(S.paper.blocks);
     PR.blockById = {};
@@ -49,6 +48,14 @@
       if (b.type === "heading" || b.type === "references") { if (b.num) PR.xindex.sec[b.num] = b.id; PR.headings.push(b); }
       if (b.type === "para" && b.num && (b.role === "listing" || b.role === "algorithm")) PR.xindex[b.role === "listing" ? "lst" : "alg"][b.num] = b.id;
     });
+    missingReferences = null;
+    if ((S.paper.references || []).length && !(S.paper.blocks || []).some((b) => b && b.type === "references")) {
+      let id = "__references";
+      while (PR.blockById[id]) id += "_";
+      missingReferences = { id, type: "references", level: 1, zh: PR.t("参考文献"), en: "References" };
+      PR.blockById[id] = missingReferences;
+      PR.headings.push(missingReferences);
+    }
   }
 
   function staleTag(key) { return PR.isStale(key) ? '<button class="stale-tag" data-t="stale" title="' + PR.t("你改过这段之后，译者稿又更新了") + '">' + PR.t("译者稿有更新") + "</button>" : ""; }
@@ -70,13 +77,143 @@
     const en = PR.isEnKey(key) ? ' lang="en"' : "";
     return '<div class="caption"><div class="zh' + (en ? " en-main" : "") + '"' + en + ' data-key="' + key + '">' + body + staleTag(key) + "</div>" + enIfZh(key, b.caption_en) + "</div>";
   }
+  function hasPageImage(page) {
+    if (PR.feature && !PR.feature("pages")) return false;
+    if (PR.store && PR.store.mode === "static") {
+      const rel = "pages/page-" + String(page).padStart(3, "0") + ".webp";
+      return !!(PR.state && PR.state.images && PR.state.images[rel]);
+    }
+    return true;
+  }
+  PR.hasPageImage = hasPageImage;
+
+  function tableRows(value) {
+    if (!Array.isArray(value) || !value.length) return [];
+    if (value.every((row) => !Array.isArray(row))) return [value];
+    return value.map((row) => (Array.isArray(row) ? row : [row]));
+  }
+  // Older translations sometimes store a whole table note in the last row's first cell.
+  PR.tableParts = function (b) {
+    const head = tableRows(b.head), rows = tableRows(b.rows);
+    const notes = [];
+    let end = rows.length;
+    if (head.some((r) => r.length > 1) || rows.some((r) => r.length > 1)) {
+      while (end) {
+        const row = rows[end - 1], note = String(row[0] ?? "").trim();
+        if (!/^(?:\*{1,2})?(?:notes?|注[释釋]?|備註|备注)\s*[:：.]/i.test(note) ||
+            row.slice(1).some((c) => String(c ?? "").trim())) break;
+        notes.unshift(note);
+        end--;
+      }
+    }
+    // HTML collapses leading ASCII spaces. Preserve row-label indentation in the
+    // display copy shared by the reader, the figure/table preview and offline HTML.
+    const displayRows = rows.slice(0, end).map((row) => {
+      const label = row[0];
+      if (typeof label !== "string" || !/^ {2,}\S/.test(label)) return row;
+      return [label.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length)), ...row.slice(1)];
+    });
+    return { head, rows: displayRows, notes };
+  };
+  PR.tableNotesHtml = (notes, b) => notes.map((note) => '<div class="caption table-note">' +
+    PR.md(note, PR.footnoteOptions ? PR.footnoteOptions(b.id) : undefined) + "</div>").join("");
+  function cell(c, b) {
+    const opts = Object.assign({}, PR.footnoteOptions ? PR.footnoteOptions(b.id) : {}, { xref: false, cite: false });
+    return PR.md(String(c ?? ""), opts).replace(/<br>(\([^<]*\))/g, '<br><span class="sub">$1</span>');
+  }
+  const _TEX_WRAP_RE = /\\(?:text|mathrm|mathbf|mathit|operatorname|textbf|textit)\{([^{}]*)\}/g;
+  const _FULLWIDTH_RE = /[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+  function _cellVisInfo(raw) {
+    const s = String(raw ?? "").trim();
+    if (!s || s.includes("\n")) return null;
+    const hasMath = /\$[^$\n]+\$/.test(s);
+    let vis = s.replace(/\[([^\]\n]+)\]\([^)\n]+\)/g, "$1").replace(/\*\*|__|`/g, "");
+    vis = vis.replace(_TEX_WRAP_RE, "$1").replace(_TEX_WRAP_RE, "$1");
+    vis = vis.replace(/\\[A-Za-z]+/g, "x").replace(/[$^{}_]/g, "").replace(/\s+/g, " ").trim();
+    let w = 0;
+    for (const ch of vis) w += _FULLWIDTH_RE.test(ch) ? 2 : 1;
+    return { w, hasMath, hasSpace: /\s/.test(vis), words: vis ? vis.split(" ").length : 0 };
+  }
+  PR.isDataTable = function (rows, colCount) {
+    if (colCount >= 5) return true;
+    let short = 0, total = 0;
+    for (const row of rows || []) {
+      for (let i = 1; i < row.length; i++) {
+        const s = String(row[i] ?? "").trim();
+        if (!s) continue;
+        total++;
+        const firstLine = s.split("\n")[0];
+        const info = _cellVisInfo(firstLine);
+        if (info && info.w <= 14) short++;
+      }
+    }
+    return total > 0 && short / total >= 0.5;
+  };
+  PR.tableCellClass = function (raw, isHead, colIdx, colCount, dataTable) {
+    const info = _cellVisInfo(raw);
+    if (!info) return "";
+    if (!info.hasSpace && info.w <= 14) return "cell-nowrap";
+    if (info.hasMath && info.w <= 18 && info.words <= 3) return "cell-nowrap";
+    if (!isHead && dataTable && colIdx === 0 && info.w <= 18 && info.words <= 3) return "cell-nowrap";
+    return "";
+  };
+  PR.tableGroupRows = function (rows) {
+    const out = new Set();
+    if (!Array.isArray(rows) || rows.length < 4) return out;
+    const c0 = rows.map((r) => String((r && r[0]) ?? "").trim());
+    const c1 = rows.map((r) => String((r && r[1]) ?? "").trim());
+    const deltaRe = /^(?:\$?\\?(?:Delta|Sigma|sum)\b|[ΔΣ±])/i;
+    const isMod = (r) => /^(?:[\u00a0 ]{2,}\S|(?:w\/o?|with(?:out)?|\+|-|└|├)\s)/i.test(String((r && r[0]) ?? ""));
+    if (c0.some((v) => !v) && c0.filter(Boolean).length >= 2) {
+      for (let i = 1; i < rows.length; i++) if (c0[i]) out.add(i);
+    } else if ((rows[0] || []).length >= 3 && c0.every(Boolean) && c1.some((v) => !v) && c1.filter(Boolean).length >= 2) {
+      for (let i = 1; i < rows.length; i++) if (c1[i] || deltaRe.test(c0[i])) out.add(i);
+    } else if (rows.some(isMod)) {
+      for (let i = 1; i < rows.length; i++) {
+        if (!isMod(rows[i]) && (isMod(rows[i - 1]) || (i + 1 < rows.length && isMod(rows[i + 1])))) out.add(i);
+      }
+    }
+    for (let i = 1; i < rows.length; i++) {
+      if (deltaRe.test(c0[i]) && !deltaRe.test(c0[i - 1])) out.add(i);
+    }
+    return out;
+  };
+
   function zoomBtnHtml(b) {
-    if (!b || !b.page) return "";
-    const label = PR.t("放大檢視原文第 {n} 頁", { n: b.page });
+    if (!b) return "";
     const icon = PR.icon ? PR.icon("search", "sm") : '<svg class="i sm" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5L17 17"/></svg>';
     const blockAttr = b.id ? ' data-zoom-block="' + PR.esc(b.id) + '"' : "";
+    if (b.type === "figure" && b.src) {
+      const label = PR.t("放大檢視圖片");
+      return '<button type="button" class="fig-zoom-btn" data-zoom-src="' + PR.esc(PR.imageUrl(b.src)) + '"' + blockAttr + ' title="' + PR.esc(label) + '" aria-label="' + PR.esc(label) + '">' + icon + "</button>";
+    }
+    if (!b.page || !hasPageImage(b.page)) return "";
+    const label = PR.t("放大檢視原文第 {n} 頁", { n: b.page });
     return '<button type="button" class="fig-zoom-btn" data-zoom-page="' + b.page + '"' + blockAttr + ' title="' + PR.esc(label) + '" aria-label="' + PR.esc(label) + '">' + icon + "</button>";
   }
+  const PRINT_CSS_PX = 4 / 3;
+  const CROP_SCALE = 3;
+  const FIG_MAX_H = 720;
+  const FIG_MIN_W = 24;
+
+  function figureBox(v) {
+    return Array.isArray(v) && v.length === 4 && v.every((n) => typeof n === "number" && isFinite(n)) && v[2] > v[0] && v[3] > v[1] ? v : null;
+  }
+
+  function figureWidthStyle(b, page) {
+    const box = figureBox(b.abox) || figureBox(b.box);
+    if (!box || !page.w) return "";
+    const fracW = box[2] - box[0];
+    // 截圖以 3x DPI 產生，改用原生寬度並由 CSS max-width: 100% 貼合欄寬，避免雙欄圖過小浪費空間
+    const minW = Math.round(fracW * page.w * PRINT_CSS_PX);
+    let w = Math.round(fracW * page.w * CROP_SCALE);
+    if (page.h) {
+      const pxH = (box[3] - box[1]) * page.h * CROP_SCALE;
+      if (pxH > FIG_MAX_H && pxH > 0) w = Math.max(minW, Math.min(w, Math.round(FIG_MAX_H * (w / pxH))));
+    }
+    return w >= FIG_MIN_W ? ' style="width:' + Math.min(w, Math.round(page.w * CROP_SCALE)) + 'px"' : "";
+  }
+  function linkify(t) { return PR.esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
   // Local patch: AI-converted bibliographies carry Markdown (*journal*, **volume**, [url](url)); render it, then link bare URLs outside tags.
   function refHtml(t) {
     return PR.md(t, { cite: false, xref: false }).split(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)/)
@@ -99,15 +236,34 @@
     },
     math: (b) => '<div class="math-row"><div class="math-body" tabindex="0" role="button" aria-label="' + PR.t("公式，點擊可選擇螢光筆或底線") + '">' + PR.tex(b.tex, true) + "</div>" + (b.tag ? '<div class="math-tag">(' + PR.esc(b.tag) + ")</div>" : "") + "</div>",
     table(b) {
-      const placeholder = '<button class="fig-placeholder table-placeholder" data-t="page" aria-label="' + PR.t("表格保留於原文") + '">' +
-        '<span>' + PR.t("表格保留於原文") + '</span><small>' + PR.t("表格位於原文第 {n} 頁（點擊查看）", { n: b.page }) + '</small></button>';
-      const table = '<div class="figure-media">' + placeholder + zoomBtnHtml(b) + '</div>';
-      return b.caption_pos === "above" ? captionHtml(b) + table : table + captionHtml(b);
+      const parts = PR.tableParts(b);
+      const colCount = Math.max(0, ...parts.head.map((r) => r.length), ...parts.rows.map((r) => r.length));
+      const dataTable = PR.isDataTable(parts.rows, colCount);
+      const al = (b.align || "").split("");
+      const cellAttrs = (c, isHead, i) => {
+        const cls = PR.tableCellClass(c, isHead, i, colCount, dataTable);
+        const clsAttr = cls ? ' class="' + cls + '"' : "";
+        const stAttr = al[i] ? ' style="text-align:' + ({ l: "left", r: "right", c: "center" }[al[i]] || "left") + '"' : "";
+        return clsAttr + stAttr;
+      };
+      const groups = PR.tableGroupRows(parts.rows);
+      const head = parts.head.map((r) => "<tr>" + r.map((c, i) => "<th" + cellAttrs(c, true, i) + ">" + cell(c, b) + "</th>").join("") + "</tr>").join("");
+      const rows = parts.rows.map((r, rIdx) => "<tr" + (groups.has(rIdx) ? ' class="tbl-group"' : "") + ">" + r.map((c, i) => "<td" + cellAttrs(c, false, i) + ">" + cell(c, b) + "</td>").join("") + "</tr>").join("");
+      const label = PR.t("讓模型重新解析此表格（可輸入提示詞）");
+      const reparseBtn = PR.canAsk && PR.canAsk()
+        ? '<button type="button" class="tbl-reparse-btn" data-t="reparse-table" title="' + PR.esc(label) + '" aria-label="' + PR.esc(label) + '">' + PR.icon("redo", "sm") + "</button>"
+        : "";
+      const table = '<div class="table-media"><div class="tbl-wrap"><table class="tbl"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" + reparseBtn + "</div>";
+      return (b.caption_pos === "above" ? captionHtml(b) + table : table + captionHtml(b)) + PR.tableNotesHtml(parts.notes, b);
     },
     figure(b) {
-      const placeholder = '<button class="fig-placeholder" data-t="page" aria-label="' + PR.t("圖表保留於原文") + '">' +
-        '<span>' + PR.t("圖表保留於原文") + '</span><small>' + PR.t("圖見原文第 {n} 頁（點擊查看）", { n: b.page }) + '</small></button>';
-      return '<div class="figure-media">' + placeholder + zoomBtnHtml(b) + '</div>' + captionHtml(b);
+      const available = hasPageImage(b.page);
+      const page = b.page && (S.paper.meta || {}).pages ? (S.paper.meta.pages.find((p) => p.n === b.page) || {}) : {};
+      const style = figureWidthStyle(b, page);
+      const img = b.src ? '<img src="' + PR.esc(PR.imageUrl(b.src)) + '" alt="" loading="lazy"' + style + ">"
+        : '<button class="fig-missing"' + (available ? ' data-t="page"' : " disabled") + ">" +
+          (available ? PR.t("图见原文第 {n} 页（点击查看）", { n: b.page }) : PR.t("圖見原文第 {n} 頁", { n: b.page })) + "</button>";
+      return '<div class="figure-media">' + img + zoomBtnHtml(b) + "</div>" + captionHtml(b);
     },
     note: (b) => '<div class="inline-note"><div class="lbl">' + PR.t("阅读批注（非原文）") + "</div>" + PR.mdBlocks(b.zh) + "</div>",
     references(b) {
@@ -212,13 +368,15 @@
     const job = S.job || {};
     const running = ["queued", "running"].includes(job.state);
     const nFailed = miss.filter((p) => failedOf()[p.n]).length;
-    const head = job.state === "confirm" ? PR.t("等待确认期间，仍可阅读原页。") : running ? '<span class="spin"></span> ' + PR.esc(job.message || PR.t("翻译中")) + (job.total ? PR.t("（{done}/{total} 页）", { done: job.done, total: job.total }) : "") + '<span class="hint">' + PR.t("译好的页会自动出现在这里") + (PR.usageShort(job.usage) ? " · " + PR.esc(PR.usageShort(job.usage)) : "") + "</span>"
+    const jobMsg = PR.formatJobMessage ? PR.formatJobMessage(job) : (job.message || PR.t("翻译中"));
+    const head = job.state === "confirm" ? PR.t("等待确认期间，仍可阅读原页。") : running ? '<span class="spin"></span> ' + PR.esc(jobMsg) + (job.total ? PR.t("（{done}/{total} 页）", { done: job.done, total: job.total }) : "") + '<span class="hint">' + PR.t("译好的页会自动出现在这里") + (PR.usageShort(job.usage) ? " · " + PR.esc(PR.usageShort(job.usage)) : "") + "</span>"
       : reading() ? PR.t("下面 {n} 页还没整理，先放原页。", { n: miss.length }) + (nFailed ? PR.t("其中 {n} 页上次没整理成功。", { n: nFailed }) : "") +
         (PR.canAsk() && job.state !== "error" ? '<button class="btn sm line" data-t="read-rest">' + PR.t("整理剩下的页") + "</button>" : "")
       : PR.t("下面 {n} 页还没有译文，先放原页。", { n: miss.length }) + (nFailed ? PR.t("其中 {n} 页上次没译成功。", { n: nFailed }) : "") +
         (PR.canAsk() ? '<button class="btn sm line" data-t="translate-rest">' + PR.t("翻译剩下的页") + "</button>" : "");
+    const errText = job.error || (job.message ? (PR.formatJobMessage ? PR.formatJobMessage(job.message) : job.message) : "");
     const recovery = job.read && job.state === "error" && PR.store.mode === "server"
-      ? '<div class="err">' + PR.esc(job.error || job.message || "") + '</div><p class="hint">' + PR.t("整理原文需要可用模型。请检查模型设置后重试；重试使用当前翻译模型，已整理的内容会保留。") +
+      ? '<div class="err">' + PR.esc(errText) + '</div><p class="hint">' + PR.t("整理原文需要可用模型。请检查模型设置后重试；重试使用当前翻译模型，已整理的内容会保留。") +
         '</p><button class="btn sm line" data-t="model-settings">' + PR.t("模型设置") + '</button> <button class="btn sm accent" data-t="read-rest">' + PR.t("重试整理原文") + "</button>"
       : "";
     return '<div class="pending-pages"><div class="pending">' + head + recovery + "</div>" + miss.map(origFig).join("") + "</div>";
@@ -246,6 +404,7 @@
         html += blockErrorHtml(b, error);
       }
     }
+    if (missingReferences) html += sectionHtml(missingReferences, "", false);
     PR.$("#paper").innerHTML = html + pendingHtml(lastPage);
     // 一段译文都没有（只读原文）：顶栏的“译文 / 对照”没意义，藏起来
     document.body.classList.toggle("en-only", (S.paper.blocks || []).length > 0 && !(S.paper.blocks || []).some((b) => b && PR.hasZh(b)));
@@ -312,12 +471,57 @@
   PR.on("rendered", () => PR.fitWide());
   PR.on("block-rendered", (id) => PR.fitWide(document.getElementById("b-" + id)));
 
-  /* 保持阅读位置不动地整页重排 */
+  /* 僅更新頁頭、頁數上限提示與頁尾待譯狀態，不動已渲染的正文段落 */
+  PR.renderPendingState = function () {
+    const paper = PR.$("#paper");
+    if (!paper) return;
+    PR.renderPaperHead();
+    if (PR.store && PR.store.mode === "server" && PR.pageCapHtml) {
+      const capHtml = PR.pageCapHtml(S.job);
+      const oldCap = paper.querySelector(":scope > .page-cap");
+      if (capHtml) {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = capHtml;
+        if (oldCap) oldCap.replaceWith(wrap.firstChild);
+        else {
+          const head = paper.querySelector("#b-head");
+          if (head) head.insertAdjacentElement("afterend", wrap.firstChild);
+        }
+      } else if (oldCap) oldCap.remove();
+    }
+    let lastPage = 0;
+    for (const raw of S.paper.blocks || []) if (raw && raw.page) lastPage = Math.max(lastPage, raw.page);
+    const tailHtml = pendingHtml(lastPage);
+    const oldTail = paper.querySelector(":scope > .pending-pages:not(.gap), :scope > .pending");
+    if (tailHtml) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = tailHtml;
+      if (oldTail) oldTail.replaceWith(wrap.firstChild);
+      else paper.insertAdjacentElement("beforeend", wrap.firstChild);
+    } else if (oldTail) oldTail.remove();
+  };
+
+  /* 保持阅读位置不动地整页重排，并保留已测量高度与展开状态 */
   PR.rerenderKeepingPlace = function () {
     const anchor = PR.readingBlock && PR.readingBlock();
     const node = anchor && document.getElementById("b-" + anchor);
     const before = node ? node.getBoundingClientRect().top : 0;
+    const heights = new Map();
+    const states = new Map();
+    for (const el of PR.$$("#paper > .blk[data-id]")) {
+      const id = el.dataset.id;
+      if (el.offsetHeight > 0) heights.set(id, el.offsetHeight);
+      const cls = ["show-en", "notes-open", "current"].filter((c) => el.classList.contains(c));
+      if (cls.length) states.set(id, cls);
+    }
     PR.renderPaper();
+    for (const el of PR.$$("#paper > .blk[data-id]")) {
+      const id = el.dataset.id;
+      const h = heights.get(id);
+      if (h) el.style.containIntrinsicSize = "auto " + h + "px";
+      const cls = states.get(id);
+      if (cls) cls.forEach((c) => el.classList.add(c));
+    }
     const after = anchor && document.getElementById("b-" + anchor);
     if (after) window.scrollBy(0, after.getBoundingClientRect().top - before);
   };

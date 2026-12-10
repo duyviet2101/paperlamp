@@ -17,7 +17,7 @@ from .bulk import api as bulk_api
 from .research import api as research_api
 from . import research_v2
 from . import planning_store
-from .log import log, tail
+from .log import format_log_english, log, tail
 from .jobs import Jobs
 from .library import Library
 from .i18n import tr
@@ -286,10 +286,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, bulk_api.get(app, path))
         if path == "/api/library":
             cfg = config.load()
+            mu = cfg.get("mineru") or {}
             return self._json(200, {"items": lib.list(), "token": app.token, "jobs": app.jobs.small_status(),
                                     "research_statuses": planning_store.statuses(lib.root),
                                     "library_status": app.location.status, "other_device": app.location.marker.other_device(),
                                     "engine": cfg.get("engine"), "engine_label": cli_models.engine_label(cfg),
+                                    "mineru_cloud": bool(mu.get("enabled") and (mu.get("mode") or "cloud") == "cloud"),
                                     "first_run": config.is_first_run(), "version": __version__, "trash": len(trash.items(lib.root)) + planning_store.summary_trash_count(lib.root)})
         if path == "/api/update":  # 有没有新版本（一天最多问一次 GitHub）
             return self._json(200, updates.check(force=parse_qs(url.query).get("force") == ["1"]))
@@ -308,13 +310,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/chat/models":
             return self._json(200, chat_models.listing(config.load()))
         if path == "/api/log":
-            return self._json(200, {"text": tail(config.LOG_PATH, 200), "path": str(config.LOG_PATH)})
+            return self._json(200, {"text": format_log_english(tail(config.LOG_PATH, 200)), "path": str(config.LOG_PATH)})
         if path == "/api/jobs":
             return self._json(200, {"jobs": app.jobs.small_status(parse_qs(url.query).get("pid", [None])[0])})
         if path.startswith("/api/p/"):
             parts = path.split("/")  # ['', 'api', 'p', id, action, name?]
             ws = lib.ws(parts[3]) if len(parts) > 4 else None
             if not ws:
+                self.close_connection = True
                 return self._json(404, {"error": tr("没有这篇论文")})
             action = parts[4]
             if action == "citations":  # EasyRead #131
@@ -344,21 +347,22 @@ class Handler(BaseHTTPRequestHandler):
                          "engine": config.load().get("engine")}
                 # 旧论文的图按定位框补截图；等内容和版本号都取完再开始，页面轮询到 paper 变了就会重画
                 if app.location.status == "idle" and (state["job"] or {}).get("state") not in ("queued", "running"):
-                    pass  # PaperRead does not generate cropped figure assets.
+                    figures.fill_later(ws, app.location)
                 return self._json(200, state)
             if action == "versions":
                 return self._json(200, {**ws.versions(), "library_status": app.location.status})
             if action == "chat":
                 return self._json(200, {"threads": chat_store.threads(ws), **chat_models.listing(config.load()), "limits": usage.latest()})
             if action == "log":
-                return self._json(200, {"text": tail(ws.root / "job.log", 300)})
+                return self._json(200, {"text": format_log_english(tail(ws.root / "job.log", 300))})
             if action == "export":
                 if app.location.status != "idle":
                     raise app.location._error()
                 from .build import build
-                out = build(ws, mobile=parse_qs(url.query).get("mobile") == ["1"])
+                lang = parse_qs(url.query).get("lang", [None])[0] or i18n.choice() or i18n.lang()
+                out = build(ws, mobile=parse_qs(url.query).get("mobile") == ["1"], lang=lang)
                 return self._download(out.read_bytes(), out.name, "text/html; charset=utf-8")
-            if action == "part" and len(parts) > 5 and parts[5] in ("paper", "discussion", "reader", "layout", "job"):
+            if action == "part" and len(parts) > 5 and parts[5] in ("paper", "discussion", "reader", "layout", "job", "item"):
                 return self._json(200, {"data": ws.load(parts[5]), "version": ws.versions()[parts[5]]})
         if path.startswith("/p/"):
             _, _, pid, rel = path.split("/", 3)
@@ -381,6 +385,7 @@ class Handler(BaseHTTPRequestHandler):
                 source = ws.source_pdf if rel == "source.pdf" else _safe(ws.root, rel)
                 return self._file(source if source and source.is_file() else None, cache=rel != "source.pdf",
                                   ctype="application/pdf" if rel == "source.pdf" else None)
+        self.close_connection = True
         return self._json(404, {"error": "not found"})
 
     # ---------- POST ----------
@@ -498,6 +503,7 @@ class Handler(BaseHTTPRequestHandler):
             parts = path.split("/")
             ws = lib.ws(parts[3]) if len(parts) > 4 else None
             if not ws:
+                self.close_connection = True
                 return self._json(404, {"error": tr("没有这篇论文")})
             action = parts[4]
             if action in ("citation-import", "citation-import-pdf"):  # EasyRead #131
@@ -532,6 +538,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(200, selection.translate(ws, body))
                 except engines.EngineError as e:
                     return self._json(502, {"error": str(e)})
+            if action == "figure-crop":
+                if (ws.load("job") or {}).get("state") in ("queued", "running"):
+                    raise ValueError(tr("请等本篇翻译完成后再裁图"))
+                from . import manual_crop
+                return self._json(200, manual_crop.save(ws, body))
             if action == "notehelp":
                 return notehelp.handle(self, ws, body)
             if action == "discussion_del":
@@ -579,8 +590,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, app.jobs.submit_small("answer", ws.id, note=body["note"]))
             if action == "retranslate":
                 return self._json(200, app.jobs.submit_small("retranslate", ws.id, key=body["key"], hint=body.get("hint", "")))
+            if action == "retranslate-table":
+                return self._json(200, app.jobs.submit_small("retranslate-table", ws.id, key=body["key"], hint=body.get("hint", "")))
             if action == "delete":
                 app.jobs.cancel(ws.id)
                 return self._json(200, {"trash": str(lib.trash(ws.id))})
+        self.close_connection = True
         return self._json(404, {"error": "not found"})
 

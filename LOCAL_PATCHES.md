@@ -34,6 +34,8 @@ A tag `local-backup-<time>` marks the state before each update, and `git merge -
    selection translation + pronunciation, streamed translation requests with recovery, additional translation
    instructions, Ctrl/Cmd + wheel font size, citation navigation/import, footnote-return and bibliography fixes.
    The full list, what is already in PaperRead, and what does not apply is in `docs/easyread-sync.md`.
+   Since PaperRead 1.5.4 the Settings field for translation preferences is upstream's `custom_prompt`; the ported
+   `translation_extra` field (EasyRead #89) is no longer shown, but `instructions.apply` still honours a saved value.
 6. **Tooling**: `scripts/local_i18n_scan.py` finds Chinese UI strings the upstream checker misses
    (it skips `easyread/research/`, `web/src/` and `i18n-ok` / `i18n-dom` lines); `scripts/local-update.sh`; `scripts/local_port_easyread.py <commit>` applies an EasyRead commit with path mapping
    and a three-way merge; `scripts/local_port_strings.py` copies English strings for ported code from EasyRead.

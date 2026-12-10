@@ -177,7 +177,7 @@ window.PR = window.PR || {};
     back: "M12.5 4.5L7 10l5.5 5.5",
     search: "M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5L17 17",
     plus: "M10 4v12M4 10h12",
-    gear: "M10 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM16.3 11.6l1.2.9-1.5 2.6-1.4-.5a6 6 0 0 1-1.6.9l-.2 1.5h-3l-.2-1.5a6 6 0 0 1-1.6-.9l-1.4.5L4.1 12.5l1.2-.9a6 6 0 0 1 0-1.9l-1.2-.9 1.5-2.6 1.4.5a6 6 0 0 1 1.6-.9L8.8 4.3h3l.2 1.5a6 6 0 0 1 1.6.9l1.4-.5 1.5 2.6-1.2.9a6 6 0 0 1 0 1.9z",
+    gear: "M12.22 2h-4.44l-.53 2.13a6.9 6.9 0 0 0-1.52.88L3.7 4.43 1.48 8.27l1.7 1.54a6.9 6.9 0 0 0 0 1.76l-1.7 1.54 2.22 3.84 2.03-.58c.47.36.98.65 1.52.88l.53 2.13h4.44l.53-2.13c.54-.23 1.05-.52 1.52-.88l2.03.58 2.22-3.84-1.7-1.54a6.9 6.9 0 0 0 0-1.76l1.7-1.54-2.22-3.84-2.03.58a6.9 6.9 0 0 0-1.52-.88zM10 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z",
     settings: "M12.22 2h-4.44l-.53 2.13a6.9 6.9 0 0 0-1.52.88L3.7 4.43 1.48 8.27l1.7 1.54a6.9 6.9 0 0 0 0 1.76l-1.7 1.54 2.22 3.84 2.03-.58c.47.36.98.65 1.52.88l.53 2.13h4.44l.53-2.13c.54-.23 1.05-.52 1.52-.88l2.03.58 2.22-3.84-1.7-1.54a6.9 6.9 0 0 0 0-1.76l1.7-1.54-2.22-3.84-2.03.58a6.9 6.9 0 0 0-1.52-.88zM10 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z",
     star: "M10 3l2.1 4.4 4.8.6-3.5 3.3.9 4.7L10 13.7 5.7 16l.9-4.7L3.1 8l4.8-.6z",
     note: "M4 4.5h12v8.5H9l-3.5 3v-3H4z",
@@ -185,12 +185,14 @@ window.PR = window.PR || {};
     en: "M8.5 5h-5v10h5M3.5 10h4.5M12 9v6M12 11c.6-1.3 1.5-2 2.7-2 1.1 0 1.8.8 1.8 2.1V15",
     page: "M5 2.5h6.5L15 6v11.5H5zM11 2.5V6h4",
     redo: "M15.5 8.5A6 6 0 1 0 16 12M16 4v4.5h-4.5",
+    sync: "M16 8.5A6.2 6.2 0 0 0 5.5 5.6L4 7M4 3.5V7h3.5M4 11.5A6.2 6.2 0 0 0 14.5 14.4L16 13M16 16.5V13h-3.5",
     copy: "M7 7h9v9H7zM4 13V4h9",
     trash: "M4 6h12M8 6V4h4v2M5.5 6l.8 10h7.4l.8-10",
     archive: "M3 4h14v3.5H3zM4.5 7.5h11V16h-11zM7.5 10.5h5",
     pdf: "M5 2.5h6.5L15 6v11.5H5zM7.5 10h5M7.5 13h5",
     book: "M3.5 4.5c2.5-.8 4.8-.5 6.5.8 1.7-1.3 4-1.6 6.5-.8v11c-2.5-.8-4.8-.5-6.5.8-1.7-1.3-4-1.6-6.5-.8zM10 5.3v11",
     panel: "M3.5 4h13v12h-13zM12 4v12",
+    splitRows: "M3.5 4h13v12h-13zM3.5 10h13",
     upload: "M10 13V4M6.5 7.5L10 4l3.5 3.5M4 13.5V16h12v-2.5",
     x: "M5 5l10 10M15 5L5 15",
     folder: "M2.5 5.5v10h15V7.5H9.5l-2-2z",
@@ -210,22 +212,71 @@ window.PR = window.PR || {};
     sparkle: "M10 3v4M10 13v4M3 10h4M13 10h4M5.5 5.5l2 2M12.5 12.5l2 2M14.5 5.5l-2 2M7.5 12.5l-2 2",
     question: "M7.5 7.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.8M10 14.5v.01M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16z",
     paperclip: "M17.9 9.2l-7.7 7.7a5 5 0 0 1-7.1-7.1l7.1-7.1a3.3 3.3 0 0 1 4.7 4.7l-7.2 7.1a1.7 1.7 0 0 1-2.4-2.4l7.1-7.1",
+    table: "M3.5 5h13v10h-13zM3.5 9h13M9 9v6",
   };
   PR.HL_COLORS = [["yellow", PR.t("黄")], ["green", PR.t("绿")], ["blue", PR.t("蓝")], ["pink", PR.t("红")]];  // pink 历史上叫粉，现在画成红
   PR.logo = (cls) => '<img class="mark' + (cls ? " " + cls : "") + '" src="/web/paperread-mark.png" width="26" height="26" alt="">';
   PR.icon = (name, cls) => '<svg class="i' + (cls ? " " + cls : "") + '" viewBox="0 0 20 20" aria-hidden="true"><path d="' + (P[name] || "") + '"/></svg>';
   PR.icons = { menu: PR.icon("menu"), edit: PR.icon("edit", "sm"), note: PR.icon("note", "sm") };
 
+  PR.formatJobMessage = function (jobOrMsg) {
+    if (!jobOrMsg) return "";
+    const raw = typeof jobOrMsg === "string" ? jobOrMsg : (jobOrMsg.message || "");
+    const read = typeof jobOrMsg === "object" && jobOrMsg ? !!jobOrMsg.read : false;
+    const isEn = PR.lang === "en";
+    if (!raw) {
+      if (typeof jobOrMsg === "object" && jobOrMsg && jobOrMsg.state === "queued") return PR.t("排队中");
+      return PR.t("处理中");
+    }
+    const trimmed = raw.trim();
+    const direct = PR.t(trimmed);
+    if (direct !== trimmed) return direct;
+
+    const pageMatch = trimmed.match(/^(正在(?:翻译|翻譯)|正在整理原文|Translating|Processing original)\s*(.*)$/);
+    if (pageMatch) {
+      const verbRaw = pageMatch[1];
+      const rest = pageMatch[2].trim();
+      const isRead = read || verbRaw.includes("整理") || verbRaw.includes("original"); // i18n-ok: message keyword parsing
+      const verb = isEn ? (isRead ? "Processing original" : "Translating") : (isRead ? PR.t("正在整理原文") : PR.t("正在翻译"));
+      if (!rest) return verb;
+
+      const ranges = [];
+      const rangeRegex = /(\d+)(?:\s*[–—-]\s*(\d+))?/g;
+      let m;
+      while ((m = rangeRegex.exec(rest)) !== null) {
+        if (m[2]) ranges.push({ a: m[1], b: m[2] });
+        else ranges.push({ a: m[1] });
+      }
+
+      if (ranges.length > 0) {
+        if (isEn) {
+          const formattedRanges = ranges.map(r => r.b ? `${r.a}–${r.b}` : `${r.a}`).join(", ");
+          const pageWord = ranges.length > 1 || ranges.some(r => r.b) ? "pages" : "page";
+          return `${verb} ${pageWord} ${formattedRanges}`;
+        } else {
+          const formattedRanges = ranges.map(r => r.b ? PR.t("第 {a}–{b} 页", { a: r.a, b: r.b }) : PR.t("第 {page} 页", { page: r.a })).join(PR.t("、"));
+          return verb + formattedRanges;
+        }
+      }
+      return isEn ? `${verb} ${rest}` : `${verb}${rest}`;
+    }
+
+    return trimmed;
+  };
+
   PR.toast = function (html, action, ms) {
     let t = PR.$("#toast");
     if (!t) { t = PR.el("div", { id: "toast", role: "status" }); document.body.appendChild(t); }
-    t.innerHTML = "<span>" + html + "</span>";
+    const translatedHtml = typeof html === "string" && !html.includes("<") ? PR.t(html) : html;
+    t.innerHTML = "<span>" + translatedHtml + "</span>";
     if (action) {
-      const b = PR.el("button", { text: action.label });
+      const actLabel = action.label ? PR.t(action.label) : "";
+      const b = PR.el("button", { text: actLabel });
       b.onclick = () => { t.classList.remove("open"); action.fn(); };
       t.appendChild(b);
     }
     t.classList.add("open");
+    if (PR.translateDom) PR.translateDom(t);
     clearTimeout(PR._toastT);
     PR._toastT = setTimeout(() => t.classList.remove("open"), ms || 4200);
   };

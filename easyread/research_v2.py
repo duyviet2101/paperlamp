@@ -13,7 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import config, http, planning_store, prompts, sources
+from . import config, http, i18n, planning_store, prompts, sources
 from .research import deep_analysis, obsidian_export
 from .i18n import tr
 
@@ -25,20 +25,22 @@ _summary_worker_lock = threading.Lock()
 _summary_workers: set[str] = set()
 _summary_recovered_roots: set[str] = set()
 READING_PATH_TASK_CACHE_KEY = "reading-path:task"
+_READING_PATH_TASK_CACHE_LOCK = threading.Lock()
 
 
 def _persist_reading_path_task(root: Path, request: dict, task: dict) -> None:
-    previous, _ = planning_store.cache_get(root, READING_PATH_TASK_CACHE_KEY)
-    same_task = isinstance(previous, dict) and (previous.get("task") or {}).get("id") == task.get("id")
     clean_task = {key: value for key, value in task.items() if key != "result"}
     result = task.get("result")
     if isinstance(result, dict):
         clean_task["result"] = result
-    planning_store.cache_put(root, READING_PATH_TASK_CACHE_KEY, {
-        "task": clean_task,
-        "request": request,
-        "acknowledged": bool(previous.get("acknowledged")) if same_task else False,
-    })
+    with _READING_PATH_TASK_CACHE_LOCK:
+        previous, _ = planning_store.cache_get(root, READING_PATH_TASK_CACHE_KEY)
+        same_task = isinstance(previous, dict) and (previous.get("task") or {}).get("id") == task.get("id")
+        planning_store.cache_put(root, READING_PATH_TASK_CACHE_KEY, {
+            "task": clean_task,
+            "request": request,
+            "acknowledged": bool(previous.get("acknowledged")) if same_task else False,
+        })
 
 
 def _current_reading_path_task(root: Path) -> dict | None:
@@ -1999,11 +2001,12 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         return {"task": task}
     if endpoint.startswith("/reading-path/tasks/") and endpoint.endswith("/ack"):
         identity = endpoint.split("/")[-2]
-        saved, _ = planning_store.cache_get(root, READING_PATH_TASK_CACHE_KEY)
-        if not isinstance(saved, dict) or (saved.get("task") or {}).get("id") != identity:
-            raise ValueError(tr("找不到這個閱讀路徑分析工作。"))
-        saved["acknowledged"] = True
-        planning_store.cache_put(root, READING_PATH_TASK_CACHE_KEY, saved)
+        with _READING_PATH_TASK_CACHE_LOCK:
+            saved, _ = planning_store.cache_get(root, READING_PATH_TASK_CACHE_KEY)
+            if not isinstance(saved, dict) or (saved.get("task") or {}).get("id") != identity:
+                raise ValueError(tr("找不到這個閱讀路徑分析工作。"))
+            saved["acknowledged"] = True
+            planning_store.cache_put(root, READING_PATH_TASK_CACHE_KEY, saved)
         task = _current_reading_path_task(root)
         return {"task": task}
     if endpoint == "/export/summary":
@@ -2026,9 +2029,9 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         def persist(task):
             _persist_mindmap_task(root, pid, request, task)
         def run(cancel, report):
-            report("starting", 0, 2, tr("正在整理論文文字…"))
+            report("starting", 0, 2, tr("正在整理論文文字…"), stage_label=tr("整理論文文字"))
             result = post(app, f"/paper/{pid}/mindmap", body, _cancel=cancel, _report=report)
-            report("completed", 2, 2, tr("心智圖已完成"))
+            report("completed", 2, 2, tr("心智圖已完成"), stage_label=tr("心智圖已完成"), result_state="completed")
             return result
         task = tasks.submit("mindmap", run, retry_failed=True, scope=scope, on_update=persist,
                             key=pid, paper_id=pid, title=title)
@@ -2329,7 +2332,12 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
     if endpoint == "/reading-path":
         from . import engines
         cancel = _cancel or threading.Event()
-        report = _report or (lambda *_args: None)
+        raw_report = _report or (lambda *_args, **_kwargs: None)
+        def report(phase, done, total, message, **kwargs):
+            try:
+                raw_report(phase, done, total, message, **kwargs)
+            except TypeError:
+                raw_report(phase, done, total, message)
         def check_cancel():
             if cancel.is_set():
                 raise engines.Cancelled()
@@ -2343,14 +2351,14 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             raise ValueError("候選資料過多，請減少候選論文後重試。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         reference_pool, related_pool, discovery_warnings = [], [], []
         if topic:
-            report("search", 0, 5, tr("正在搜尋相關論文。"))
+            report("search", 0, 5, tr("正在搜尋相關論文。"), stage_label=tr("搜尋相關論文"))
             check_cancel()
             topic_search = _search_works(root, topic, sort="relevance_score:desc")
             if topic_search.get("stale"):
                 discovery_warnings.append(tr("目前使用先前快取的搜尋資料，可能不是最新結果。"))
             search_pool = [*search_pool, *(topic_search.get("results") or [])]
         if start_paper.get("title"):
-            report("seed", 1, 5, tr("正在補齊起點論文與參考資料。"))
+            report("seed", 1, 5, tr("正在補齊起點論文與參考資料。"), stage_label=tr("整理起點資料"))
             check_cancel()
             exact = None
             seed_aliases = _paper_aliases(start_paper)
@@ -2431,7 +2439,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 elif relation == "related": related_pool.append({**work, "seed_relation": "related"})
         else:
             start_work = None
-        report("candidates", 2, 5, tr("正在整理候選論文。"))
+        report("candidates", 2, 5, tr("正在整理候選論文。"), stage_label=tr("整理候選論文"))
         check_cancel()
         if not any((candidate_pool, reference_pool, related_pool, search_pool, [start_work] if start_work else [])):
             raise ValueError("找不到可用的論文資料，請先搜尋主題或選擇候選論文。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
@@ -2478,7 +2486,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         report("planning", 3, 5, tr("AI 正在規劃閱讀順序。"))
         check_cancel()
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], cancel, meter)
-        report("validate", 4, 5, tr("正在驗證並保存閱讀路徑。"))
+        report("validate", 4, 5, tr("正在驗證並保存閱讀路徑。"), stage_label=tr("規劃閱讀路徑"))
         check_cancel()
         plan = _unwrap_json_list(engines.parse_json(answer))
         if not isinstance(plan, list):
@@ -2516,6 +2524,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             "results": output, "model": model.get("name", model.get("id", "")),
             "source_count": len(capped_papers), "discovery_warnings": discovery_warnings,
         })
+        report("done", 5, 5, tr("閱讀路徑已完成"), stage_label=tr("閱讀路徑已完成"), result_state="completed")
         return {"results": output, "path": snapshot, "path_id": snapshot["path_id"], "revision": snapshot["revision"],
                 "model": model.get("name", model.get("id", "")), "source_count": len(capped_papers),
                 "warning": "；".join(discovery_warnings), "usage": meter.snapshot()}  # i18n-ok: separator in localized warning text.
