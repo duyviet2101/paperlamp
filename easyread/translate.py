@@ -14,7 +14,7 @@ from . import instructions
 from .checks import block_problems, tex_problems
 from .repair_guard import retains_content
 from .figures import normalize_figure, prepare_figures
-from .i18n import lang, tr
+from .i18n import latin, tr
 from .log import log
 from .paperdata import BLOCK_TYPES, add_discussion, fill_zh, merge_blocks, restore_page, set_block_text, set_table_block, snapshot_page
 from .store import Workspace, now_iso
@@ -825,7 +825,7 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
     def say(msg=None):
         with lock:
             active = sorted(state["active"])
-            sep = " " if lang() == "en" else ""
+            sep = " " if latin() else ""
             text = msg or ((verb + sep + tr("、").join(label(b) for b in active)) if active else verb)
             report(state["done"], len(pages), text)
 

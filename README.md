@@ -10,6 +10,7 @@ PaperLamp là bản tùy biến cho người Việt của [PaperRead](https://gi
 
 ## Khác gì so với PaperRead
 
+- **Giao diện tiếng Việt**. Chọn **Cài đặt → Đọc → Ngôn ngữ giao diện → Tiếng Việt**, hoặc dùng nút ngôn ngữ trên thanh trên cùng.
 - **Dịch sang tiếng Việt**: thêm tiếng Việt vào danh sách ngôn ngữ dịch. Sơ đồ tư duy, phân tích sâu, so sánh nghiên cứu và các nội dung AI khác cũng trả lời theo ngôn ngữ của bản dịch.
 - **Giao diện tiếng Anh đầy đủ**: bổ sung khoảng 90 chuỗi còn thiếu ở bản gốc.
 - **AI tự mở bài báo khi cần**: với API tương thích OpenAI, mô hình có thể tự đọc, tìm trong bài và xem trang PDF gốc khi trả lời.

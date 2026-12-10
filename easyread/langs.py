@@ -63,7 +63,8 @@ def reply_lang(meta: dict | None) -> str:
     if meta.get("title_zh"):  # 1.3 以前译的论文没记语言，都是中文
         return prompt_name(DEFAULT)
     from . import i18n
-    return prompt_name(DEFAULT) if i18n.lang() == "zh-TW" else "中文" if i18n.lang() == "zh" else "英文（English）"  # i18n-ok
+    ui = i18n.lang()
+    return prompt_name(ui) if ui in TARGETS else "英文（English）"  # i18n-ok
 
 
 def output_lang(meta: dict | None = None) -> str:
@@ -75,8 +76,7 @@ def output_lang(meta: dict | None = None) -> str:
     if meta.get("title_zh"):
         return DEFAULT
     from . import i18n
-    ui = i18n.lang()
-    return ui if ui in ("zh", "zh-TW") else "en"
+    return i18n.lang()
 
 
 def output_name(code: str) -> str:

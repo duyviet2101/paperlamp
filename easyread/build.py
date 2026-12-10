@@ -346,7 +346,7 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
 
     # Head
     kicker = "　·　".join(filter(None, [meta.get("arxiv"), meta.get("venue"), meta.get("date")]))
-    title = meta.get("title_zh") or meta.get("title_en") or meta.get("title") or i18n.tr("论文")
+    title = meta.get("title_zh") or meta.get("title_en") or meta.get("title") or i18n.tr("论文", lang)
     title_en = meta.get("title_en")
     byline = "　·　".join(filter(None, [meta.get("authors"), meta.get("affiliation")]))
 
@@ -414,9 +414,9 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
             if src:
                 media = f'<div class="figure-media"><img src="{src}" alt="{htmllib.escape(caption)}"></div>'
             elif has_page:
-                media = f'<div class="figure-media"><button class="fig-placeholder" data-t="page"><span>{i18n.tr("圖表保留於原文")}</span><small>{i18n.tr("圖見原文第 {n} 頁（點擊查看）", n=page_n)}</small></button></div>'  # i18n-ok
+                media = f'<div class="figure-media"><button class="fig-placeholder" data-t="page"><span>{i18n.tr("圖表保留於原文", lang)}</span><small>{i18n.tr("圖見原文第 {n} 頁（點擊查看）", lang, n=page_n)}</small></button></div>'  # i18n-ok
             else:
-                media = f'<div class="figure-media"><button class="fig-placeholder" disabled><span>{i18n.tr("圖表保留於原文")}</span><small>{i18n.tr("圖見原文第 {n} 頁", n=page_n)}</small></button></div>'  # i18n-ok
+                media = f'<div class="figure-media"><button class="fig-placeholder" disabled><span>{i18n.tr("圖表保留於原文", lang)}</span><small>{i18n.tr("圖見原文第 {n} 頁", lang, n=page_n)}</small></button></div>'  # i18n-ok
             cap_html = f'<div class="caption"><div class="zh" data-key="{cap_key}">{_inline_md(caption, math_map, ref_ids)}</div></div>' if caption else ""
             parts.append(f'<section class="blk blk-figure" id="b-{bid}" data-id="{bid}">{media}{cap_html}</section>')
 
@@ -475,12 +475,12 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
         elif btype == "references":
             refs = paper.get("references") or []
             ref_lis = "".join(f'<li id="ref-{r.get("id")}"><span class="n">[{htmllib.escape(str(r.get("id")))}]</span> <span>{_inline_md(r.get("text", ""), math_map, ref_ids)}</span></li>' for r in refs)
-            title_text = edits.get(bid, {}).get("zh") or b.get("zh") or i18n.tr("参考文献")
+            title_text = edits.get(bid, {}).get("zh") or b.get("zh") or i18n.tr("参考文献", lang)
             parts.append(f'<section class="blk blk-references" id="b-{bid}" data-id="{bid}"><h2 class="zh" data-key="{bid}"><span>{htmllib.escape(title_text)}</span></h2><div class="refs"><ol>{ref_lis}</ol></div></section>')
 
         elif btype == "note":
             zh = edits.get(bid, {}).get("zh") or b.get("zh") or ""
-            parts.append(f'<section class="blk blk-note" id="b-{bid}" data-id="{bid}"><div class="inline-note"><div class="lbl">{i18n.tr("阅读批注（非原文）")}</div><p>{_inline_md(zh, math_map, ref_ids)}</p></div></section>')  # i18n-ok
+            parts.append(f'<section class="blk blk-note" id="b-{bid}" data-id="{bid}"><div class="inline-note"><div class="lbl">{i18n.tr("阅读批注（非原文）", lang)}</div><p>{_inline_md(zh, math_map, ref_ids)}</p></div></section>')  # i18n-ok
 
     return "\n".join(parts)
 
@@ -488,6 +488,8 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
 def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, extra: dict | None = None, lang: str | None = None, mobile: bool = False) -> Path:
     """assets：图片不内嵌、另存到这个目录（放到网站上时页面小很多，图按需加载）；extra：额外写进页面数据的内容；lang：界面语言，默认跟当前设置。
     mobile：手机版，只读；不带 PDF 原页图（没译的页除外，正文里要用它），体积小很多。"""
+    lang = lang if lang in i18n.CHOICES else i18n.lang()
+    lang = i18n.system_lang() if lang == "auto" else lang
     page = i18n.inject((WEB / "reader.html").read_text(encoding="utf-8"), lang)
     if mobile:
         page = page.replace("</head>", '<link rel="stylesheet" href="/web/css/reader-mobile.css">\n</head>', 1)
@@ -534,7 +536,7 @@ def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, ex
     data.update({"paper": paper, "images": images}, **(extra or {}))
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     page = page.replace("<!--PR:DATA-->", f'<script id="pr-data" type="application/json">{payload}</script>')
-    title = paper.get("meta", {}).get("title_zh") or paper.get("meta", {}).get("title_en") or i18n.tr("论文")
+    title = paper.get("meta", {}).get("title_zh") or paper.get("meta", {}).get("title_en") or i18n.tr("论文", lang)
     page = re.sub(r"<title>.*?</title>", f"<title>{htmllib.escape(title)}</title>", page, count=1)
 
     # Pre-render static readable paper markup into <article id="paper"> so viewers without JS
@@ -563,7 +565,7 @@ def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, ex
     page = page.replace("</head>", f"{noscript_css}</head>", 1)
 
     stem = re.sub(r'[\\/:*?"<>|]', "", paper.get("meta", {}).get("short_zh") or paper.get("meta", {}).get("title_zh") or ws.id)
-    suffix = i18n.tr("{name}-手机版.html", name=stem) if mobile else i18n.tr("{name}-离线版.html", name=stem)
+    suffix = i18n.tr("{name}-手机版.html", lang, name=stem) if mobile else i18n.tr("{name}-离线版.html", lang, name=stem)
     out = out or ws.root / suffix
     out.write_text(page, encoding="utf-8")
     return out

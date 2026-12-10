@@ -359,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
                 if app.location.status != "idle":
                     raise app.location._error()
                 from .build import build
-                lang = parse_qs(url.query).get("lang", [None])[0] or i18n.choice() or i18n.lang()
+                lang = parse_qs(url.query).get("lang", [None])[0]
                 out = build(ws, mobile=parse_qs(url.query).get("mobile") == ["1"], lang=lang)
                 return self._download(out.read_bytes(), out.name, "text/html; charset=utf-8")
             if action == "part" and len(parts) > 5 and parts[5] in ("paper", "discussion", "reader", "layout", "job", "item"):

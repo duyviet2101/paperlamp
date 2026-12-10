@@ -176,7 +176,7 @@
       if (m) {
         const maxPage = m[1];
         const rawSections = m[2].split(/[、,]/).map((s) => s.trim()).filter(Boolean);
-        const sep = PR.lang && PR.lang() === "en" ? ", " : "、"; /* i18n-ok */
+        const sep = PR.latin ? ", " : "、"; /* i18n-ok */
         const translatedSections = rawSections.map((s) => PR.t(s));
         return PR.t("全文 1–{max} 頁（涵蓋：{sections}）", {
           max: maxPage,

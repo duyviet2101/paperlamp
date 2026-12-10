@@ -21,11 +21,10 @@ def _safe_report(report, phase: str, done: int, total: int, message: str, **kwar
 
 
 def build_audit_prompt(meta: dict | None, text: str = "", focus: str = "") -> str:
-    from .. import langs, i18n
     lang_desc = langs.reply_lang(meta)
     target = (meta or {}).get("target")
 
-    if target == "en" or "英文" in lang_desc or "English" in lang_desc or i18n.lang() == "en":  # i18n-ok
+    if target == "en" or "英文" in lang_desc or "English" in lang_desc:  # i18n-ok
         lang_rule = "1. Please output the entire report in English. Use standard academic English terminology (e.g., Transformer, Ablation, Zero-shot, Backpropagation)."  # i18n-ok
     elif target == "zh-TW" or lang_desc == langs.prompt_name("zh-TW"):
         lang_rule = "1. 全文一律使用繁體中文（臺灣習慣用語），學術專有名詞（如 Transformer、Ablation、Zero-shot、Backpropagation 等）保留標準英文或附括號原文；不可使用簡體字。"  # i18n-ok
