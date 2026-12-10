@@ -57,7 +57,7 @@ class NoteHelpPromptTest(unittest.TestCase):
         m = {"engine": "openai", "preset": "ollama", "model": "llama3.1"}
         self.assertTrue(notehelp.is_local_model(ecfg, m))
         notice = notehelp.local_model_notice(ecfg, m)
-        self.assertIn("本地模型", notice)
+        self.assertRegex(notice, r"mô hình trên máy|本地模型")
         self.assertIn("num_ctx", notice)
 
         # 2. LM Studio preset

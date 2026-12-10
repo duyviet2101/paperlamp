@@ -800,7 +800,7 @@
     if (data?.type === "pr:paper-updated" && data.pid) {
       const tab = tabs.get(data.pid);
       if (tab) {
-        const newTitle = data.short_zh || data.title_zh || data.title_en;
+        const newTitle = data.title_en || data.short_zh || data.title_zh;
         if (newTitle) {
           tab.title = newTitle;
           const textEl = tab.button.querySelector(".tab-text");

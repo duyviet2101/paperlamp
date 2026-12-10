@@ -192,20 +192,39 @@ test('PR.deriveShortTitle correctly derives short titles from long or structured
   // 4. Over 16 chars without separator is truncated with ellipsis (15 chars + …)
   assert.equal(PR.deriveShortTitle('這是一個非常非常非常非常非常非常非常長的論文大標題', true), '這是一個非常非常非常非常非常非…');
 
-  // 5. PR.titles derives short title when meta_override.title_zh exists but short_zh is old
+  // 5. PR.titles always keeps original title_en as main and translated title_zh as sub across any UI lang
   const item = {
+    title_zh: 'CitySim: Mô hình hóa hành vi đô thị',
+    title_en: 'CitySim: Modeling Urban Behaviors',
+    short_zh: 'Mô hình CitySim',
+    target: 'vi',
+    meta_override: {
+      title_zh: 'CitySim: Mô hình hóa hành vi đô thị'
+    }
+  };
+  for (const uiLang of ['vi', 'en']) {
+    PR.lang = uiLang;
+    const res = PR.titles(item);
+    assert.equal(res.main, 'CitySim: Modeling Urban Behaviors');
+    assert.equal(res.sub, 'CitySim: Mô hình hóa hành vi đô thị');
+    assert.equal(res.subLang, 'vi');
+    assert.equal(res.short, 'CitySim');
+  }
+
+  // 6. PR.titles falls back to derived short_zh when no original title_en exists
+  const zhOnly = {
     title_zh: '視覺語言模型是否失去了信心？VLMs 諂媚現象研究',
-    title_en: 'Study on VLMs',
     short_zh: '舊阿諛標題',
     target: 'zh-TW',
     meta_override: {
       title_zh: '視覺語言模型是否失去了信心？VLMs 諂媚現象研究'
     }
   };
-  PR.lang = 'zh-TW';
-  const res = PR.titles(item);
-  assert.equal(res.main, '視覺語言模型是否失去了信心？VLMs 諂媚現象研究');
-  assert.equal(res.short, 'VLMs 諂媚現象研究');
+  PR.lang = 'vi';
+  const resZhOnly = PR.titles(zhOnly);
+  assert.equal(resZhOnly.main, '視覺語言模型是否失去了信心？VLMs 諂媚現象研究');
+  assert.equal(resZhOnly.sub, '');
+  assert.equal(resZhOnly.short, 'VLMs 諂媚現象研究');
 });
 
 test('reader header H1 supports editing and saveMetaTitle updates meta, document.title, and bar-title', async () => {

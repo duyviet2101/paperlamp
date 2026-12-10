@@ -8,12 +8,10 @@ const web = join(__dirname, "../easyread/web");
 const en = require("../easyread/web/i18n/en.json");
 const vi = require("../easyread/web/i18n/vi.json");
 
-test("Vietnamese localizes the title and new DOM text, and the language button shows the current language", async () => {
+test("Vietnamese localizes the title and new DOM text, and the language button shows only Vietnamese and English", async () => {
   for (const [lang, label, title] of [
-    ["zh-TW", "繁中", "界面语言: 繁體中文"],
-    ["zh-CN", "简中", "界面语言: 简体中文"],
-    ["en", "EN", "Language: English"],
     ["vi", "VI", "Ngôn ngữ giao diện: Tiếng Việt"],
+    ["en", "EN", "Language: English"],
   ]) {
     const btn = {};
     const requests = [];
@@ -43,12 +41,12 @@ test("Vietnamese localizes the title and new DOM text, and the language button s
     assert.equal(btn.textContent, label);
     assert.equal(btn.title, title);
     btn.onclick();
-    assert.deepEqual(Array.from(menuItems, i => i.label), ["繁體中文", "简体中文", "English", "Tiếng Việt"]);
+    assert.deepEqual(Array.from(menuItems, i => i.label), ["Tiếng Việt", "English"]);
     assert.equal(menuItems.filter(i => i.icon === "check").length, 1);
     const current = menuItems.find(i => i.icon === "check");
     await current.fn();
     assert.deepEqual(requests, []);
-    const other = lang === "vi" ? menuItems[2] : menuItems[3];
+    const other = lang === "vi" ? menuItems[1] : menuItems[0];
     await other.fn();
     assert.deepEqual(requests, [["/api/prefs", lang === "vi" ? "en" : "vi"]]);
     if (lang === "vi") {

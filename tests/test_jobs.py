@@ -40,7 +40,7 @@ class JobsTest(unittest.TestCase):
         for state in ("queued", "running"):
             self.jobs._write(self.ws, state=state, message="original")
             before = self.ws.load("job")
-            with self.assertRaisesRegex(ValueError, "已有任务"):
+            with self.assertRaisesRegex(ValueError, r"tác vụ đang chờ hoặc đang chạy|已有任务"):
                 self.jobs.enqueue(self.ws, pages=[2])
             self.assertEqual(self.ws.load("job"), before)
             self.assertEqual(self.jobs.bulk.qsize(), 1)
@@ -129,4 +129,4 @@ class JobsTest(unittest.TestCase):
         self.lib.trash(self.ws.id)
         self.drain(small=True)
         self.assertEqual(self.jobs.small_status()[0]["state"], "error")
-        self.assertIn("已移除", job["message"])
+        self.assertRegex(job["message"], r"đã bị xóa|已移除")

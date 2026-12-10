@@ -121,13 +121,13 @@
     const secondary = PR.$("#paper .title-en");
     if (title && secondary && meta && meta.title_zh && meta.title_en) {
       const txt = title.querySelector(".title-text") || title;
-      txt.innerHTML = PR.titleHtml(first ? meta.title_en : meta.title_zh);
-      title.dataset.titleKey = first ? "title_en" : "title_zh";
-      secondary.dataset.titleKey = first ? "title_zh" : "title_en";
-      secondary.innerHTML = PR.titleHtml(first ? meta.title_zh : meta.title_en);
+      txt.innerHTML = PR.titleHtml(meta.title_en);
+      title.dataset.titleKey = "title_en";
+      secondary.dataset.titleKey = "title_zh";
+      secondary.innerHTML = PR.titleHtml(meta.title_zh);
       const orig = meta.target === "en" ? "" : "en";  // 译成英文时原标题不一定是英文
-      title.lang = first ? orig : "";
-      secondary.lang = first ? "" : orig;
+      title.lang = orig;
+      secondary.lang = meta.target || "vi";
     }
     const description = PR.$(".reading-language-description");
     if (description && !document.body.classList.contains("en-only") && !((S.paper.translation || {}).en_pages || []).length) {

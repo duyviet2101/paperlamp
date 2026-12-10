@@ -36,10 +36,10 @@ class APIStreamErrorsTest(unittest.TestCase):
 
     def test_chat_terminal_errors_and_unexpected_eof(self):
         first = {"choices": [{"delta": {"content": "部分回答"}}]}
-        for end, message in [({"choices": [{"finish_reason": "length"}]}, "截断"),
-                             ({"choices": [{"finish_reason": "content_filter"}]}, "过滤"),
+        for end, message in [({"choices": [{"finish_reason": "length"}]}, r"giới hạn đầu ra|截断"),
+                             ({"choices": [{"finish_reason": "content_filter"}]}, r"Bộ lọc nội dung|过滤"),
                              ({"error": {"message": "quota exceeded"}}, "quota exceeded"),
-                             (None, "提前结束")]:
+                             (None, r"ngắt sớm|提前结束")]:
             response = sse([first] + ([end] if end else []), done=bool(end))
             with self.subTest(end=end), self.assertRaisesRegex(EngineError, message):
                 self.run_stream(response)
@@ -47,11 +47,11 @@ class APIStreamErrorsTest(unittest.TestCase):
 
     def test_responses_terminal_errors_and_unexpected_eof(self):
         first = {"type": "response.output_text.delta", "delta": "部分回答"}
-        for end, message in [({"type": "response.incomplete", "response": {"incomplete_details": {"reason": "max_output_tokens"}}}, "截断"),
-                             ({"type": "response.incomplete", "response": {"incomplete_details": {"reason": "content_filter"}}}, "未完成"),
+        for end, message in [({"type": "response.incomplete", "response": {"incomplete_details": {"reason": "max_output_tokens"}}}, r"giới hạn đầu ra|截断"),
+                             ({"type": "response.incomplete", "response": {"incomplete_details": {"reason": "content_filter"}}}, r"chưa trả lời xong|未完成"),
                              ({"type": "response.failed", "response": {"error": {"message": "upstream failed"}}}, "upstream failed"),
                              ({"type": "error", "message": "bad request"}, "bad request"),
-                             (None, "提前结束")]:
+                             (None, r"ngắt sớm|提前结束")]:
             response = sse([first] + ([end] if end else []), done=bool(end))
             with self.subTest(end=end), self.assertRaisesRegex(EngineError, message):
                 self.run_stream(response, "responses")

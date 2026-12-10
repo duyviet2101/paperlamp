@@ -158,10 +158,10 @@ print(json.dumps({"errors": errors, "times": times, "status": location.status, "
         with self.fail_second_publication(), patch("easyread.cloudlib.shutil.rmtree", side_effect=locked), \
                 self.assertRaises(OSError):
             self.migrate("merge")
-        with self.assertRaisesRegex(ValueError, "未完成"):
+        with self.assertRaisesRegex(ValueError, r"chưa hoàn tất|未完成"):
             cloudlib.inspect(self.dst)
         for mode in ("use", "merge", "copy"):
-            with self.assertRaisesRegex(ValueError, "未完成"):
+            with self.assertRaisesRegex(ValueError, r"chưa hoàn tất|未完成"):
                 self.migrate(mode)
         self.assertEqual(config.load()["library_dir"], str(self.src))
         self.assertEqual(self.location.status, "idle")
@@ -182,7 +182,7 @@ print(json.dumps({"errors": errors, "times": times, "status": location.status, "
                 self.assertLogs("easyread", level="WARNING"):
             result = self.migrate()
         self.assert_successful_switch_is_read_only(result)
-        self.assertIn("临时目录", result["message"])
+        self.assertRegex(result["message"], r"thư mục tạm|临时目录")
 
     def test_marker_cleanup_error_reports_success_and_new_library_can_open(self):
         paper(self.src, "paper001")
@@ -226,7 +226,7 @@ print(json.dumps({"errors": errors, "times": times, "status": location.status, "
     def test_mismatch_is_not_accepted(self):
         paper(self.src, "paper001")
         with patch("easyread.cloudlib.shutil.copy2", side_effect=lambda s, d: Path(d).write_bytes(b"bad")):
-            with self.assertRaisesRegex(ValueError, "核对失败"):
+            with self.assertRaisesRegex(ValueError, r"Không thể xác minh bản sao|核对失败"):
                 self.migrate()
         self.assertEqual(config.load()["library_dir"], str(self.src))
 
@@ -252,40 +252,40 @@ print(json.dumps({"errors": errors, "times": times, "status": location.status, "
 
     def test_nested_paths_and_temporary_library_rejected(self):
         for dst in (self.src, self.src / "nested", self.src.parent):
-            with self.assertRaisesRegex(ValueError, "不能"):
+            with self.assertRaisesRegex(ValueError, r"không được lồng nhau|不能"):
                 self.migrate(target=dst)
         with patch.dict(os.environ, {"EASYREAD_LIBRARY": str(self.src)}):
-            with self.assertRaisesRegex(ValueError, "临时"):
+            with self.assertRaisesRegex(ValueError, r"thư viện tạm thời|临时"):
                 self.migrate()
 
     def test_unknown_target_with_same_id_never_overwritten(self):
         paper(self.src, "paper001")
         self.dst.mkdir()
         (self.dst / "paper001").write_text("unknown")
-        with self.assertRaisesRegex(ValueError, "不会覆盖"):
+        with self.assertRaisesRegex(ValueError, r"sẽ không bị ghi đè|不会覆盖"):
             self.migrate()
         self.assertEqual((self.dst / "paper001").read_text(), "unknown")
 
     def test_busy_job_and_dequeued_job_transition_rejected(self):
         self.app.jobs.busy = lambda: True
-        with self.assertRaisesRegex(ValueError, "任务"):
+        with self.assertRaisesRegex(ValueError, r"Tác vụ dịch hoặc AI|任务"):
             self.migrate()
         self.app.jobs.busy = lambda: False
         folder = paper(self.src, "paper001")
         write_json_atomic(folder / "job.json", {"state": "queued"})
-        with self.assertRaisesRegex(ValueError, "任务"):
+        with self.assertRaisesRegex(ValueError, r"Tác vụ dịch hoặc AI|任务"):
             self.migrate()
 
     def test_requests_warm_and_other_pages_block_migration(self):
         with self.location.request("POST", "/api/p/paper001/chat"):
-            with self.assertRaisesRegex(ValueError, "保存"):
+            with self.assertRaisesRegex(ValueError, r"vẫn đang lưu|保存"):
                 self.migrate()
         self.location.begin()
-        with self.assertRaisesRegex(ValueError, "保存"):
+        with self.assertRaisesRegex(ValueError, r"vẫn đang lưu|保存"):
             self.migrate()
         self.location.end()
         self.app.presence = SimpleNamespace(pages=2, lock=threading.Lock())
-        with self.assertRaisesRegex(ValueError, "关闭其他"):
+        with self.assertRaisesRegex(ValueError, r"đóng các cửa sổ đọc|关闭其他"):
             self.migrate()
 
     def test_gate_freezes_writes_during_copy_and_until_restart(self):
@@ -317,7 +317,7 @@ print(json.dumps({"errors": errors, "times": times, "status": location.status, "
         else:
             link.symlink_to(outside, target_is_directory=True)
         try:
-            with self.assertRaisesRegex(ValueError, "链接|联接"):
+            with self.assertRaisesRegex(ValueError, r"liên kết tượng trưng|链接|联接"):
                 self.migrate()
             self.assertEqual(config.load()["library_dir"], str(self.src))
             self.assertEqual((outside / "secret.txt").read_text(), "never copy")
@@ -387,7 +387,7 @@ class MarkerRecoveryTest(unittest.TestCase):
         self.assertEqual(probe.call_count, 1)  # 只试一次，不像 tempfile 那样重试
         paper(self.src, "paper001")
         with patch("easyread.cloudlib.os.open", side_effect=PermissionError("denied")), \
-                self.assertRaisesRegex(ValueError, "不可写"):
+                self.assertRaisesRegex(ValueError, r"Không có quyền ghi|不可写"):
             self.migrate()
         self.assertEqual(self.location.status, "idle")
 

@@ -104,6 +104,7 @@ body.font-baskerville { --serif-en: Baskerville, "Baskerville Old Face", "Noto S
 .paper-head { margin: 0 0 3.2em; }
 .paper-head .kicker { font: 12.5px/1.6 var(--ui); letter-spacing: .06em; color: var(--ink-3); margin-bottom: 1.4em; }
 .paper-head h1 { position: relative; font-size: 1.72em; line-height: 1.42; font-weight: 600; margin: 0 0 .5em; letter-spacing: .02em; text-wrap: pretty; display: flex; align-items: flex-start; gap: 8px; cursor: text; }
+.paper-head h1[lang="en"] { font-family: var(--serif-en); letter-spacing: 0; }
 .paper-head h1 .title-text { flex: 1; }
 .paper-head .title-edit-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; background: transparent; color: var(--ink-3); border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .15s ease, background .15s ease, color .15s ease; flex-shrink: 0; margin-top: 4px; }
 .paper-head h1:hover .title-edit-btn,
@@ -112,7 +113,8 @@ body.font-baskerville { --serif-en: Baskerville, "Baskerville Old Face", "Noto S
 .paper-head .title-en[data-title-key] { cursor: text; }
 .title-editor-wrap { width: 100%; }
 .title-editor-wrap textarea.editor { font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; font-family: inherit; }
-.paper-head .title-en { font: italic .95em/1.5 var(--serif-en); color: var(--ink-2); margin: 0 0 1.1em; }
+.paper-head .title-en { font: .95em/1.5 var(--serif-zh); color: var(--ink-2); margin: 0 0 1.1em; }
+.paper-head .title-en[lang="en"] { font-style: italic; font-family: var(--serif-en); }
 .paper-head .byline { font: 14px/1.7 var(--ui); color: var(--ink-2); margin: 0; }
 .paper-head .scope { margin: 1.6em 0 0; padding-top: 1em; border-top: 1px solid var(--rule); font: 12.5px/1.8 var(--ui); color: var(--ink-3); }
 .paper-head .scope b { font-weight: 500; color: var(--ink-2); }

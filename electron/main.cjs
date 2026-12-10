@@ -25,20 +25,8 @@ if (!fs.existsSync(paperReadUserData) && fs.existsSync(legacyUserData)) {
 app.setPath("userData", paperReadUserData);
 startup.mark(app, "electron-entry");
 
-// 桌面版自己的幾句報錯跟系統語言走（介面語言由後端決定，見 easyread/i18n.py）
-// Follow the interface language saved by the backend (prefs.json ui.lang); default stays Traditional Chinese.
-let zhCache;
-const isZh = () => {
-  if (zhCache !== undefined) return zhCache;
-  let choice = "zh-TW";
-  try {
-    const home = process.env.EASYREAD_HOME || brandDir(os.homedir());
-    choice = (JSON.parse(fs.readFileSync(path.join(home, "prefs.json"), "utf8")).ui || {}).lang || "zh-TW";
-  } catch (_) { /* first run or unreadable prefs: keep the default */ }
-  if (choice === "auto") choice = app.getLocale() || "";
-  zhCache = /^zh/i.test(choice);
-  return zhCache;
-};
+// App UI only exposes Vietnamese and English (default: Vietnamese); desktop prompts stay non-Chinese.
+const isZh = () => false;
 let backend;
 let mainWindow;
 let backendReady;

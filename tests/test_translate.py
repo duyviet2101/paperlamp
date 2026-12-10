@@ -116,7 +116,7 @@ class ScopePagesTest(unittest.TestCase):
         self.assertEqual(scope_pages(ws, "range:18-30"), [18, 19, 20])   # 超出总页数就截到最后一页
         self.assertEqual(scope_pages(ws, "range:5-3"), [3, 4, 5])        # 填反了也行
         self.assertEqual(scope_pages(ws, "range:30-18"), [18, 19, 20])
-        with self.assertRaisesRegex(ValueError, r"(超出了论文范围|超出了論文範圍)"):
+        with self.assertRaisesRegex(ValueError, r"(Vượt quá|Phạm vi vượt quá|超出了论文范围|超出了論文範圍)"):
             scope_pages(ws, "range:30-40")
         self.assertEqual(scope_pages(ws, "first:2"), [1, 2])              # 旧写法还认
 

@@ -68,7 +68,7 @@ class ZoteroSyncTest(unittest.TestCase):
                  mock.patch.object(Migration, 'start', return_value={'state': 'running'}) as start:
                 api.post(app, '/api/zotero/sync-preview', {'path': str(folder)})
                 self.assertEqual(save.call_args.args[0]['import']['zotero_sync']['path'], str(folder))
-                with self.assertRaisesRegex(ValueError, '文獻庫已變更'):
+                with self.assertRaisesRegex(ValueError, r'Thư viện đã thay đổi|文獻庫已變更'):
                     api.post(app, '/api/zotero/sync', {'path': str(folder), 'library_token': 'old'})
                 start.assert_not_called()
                 result = api.post(app, '/api/zotero/sync', {'path': str(folder), 'library_token': token, 'selected': []})

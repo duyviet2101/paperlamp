@@ -247,7 +247,7 @@ class AnswerStyleTest(unittest.TestCase):
                 with self.assertRaises(urllib.error.HTTPError) as result:
                     self.post({"text": "test", "answer_style": value})
                 self.assertEqual(result.exception.code, 400)
-                self.assertIn("回答方式", json.loads(result.exception.read())["error"])
+                self.assertIn("Kiểu trả lời", json.loads(result.exception.read())["error"])
                 cfg.assert_not_called()
                 stream.assert_not_called()
         self.assertEqual(chat_store.threads(self.ws), [])

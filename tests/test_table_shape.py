@@ -24,7 +24,7 @@ class TableShapeValidationTest(unittest.TestCase):
             "rows": [["A", "0.8"]],
         }
         problems, _ = checks.block_problems([block])
-        self.assertTrue(any("二维数组" in problem for problem in problems), problems)
+        self.assertTrue(any("mảng hai chiều" in problem or "二维数组" in problem for problem in problems), problems)
 
     def test_merge_rejects_flat_head_without_marking_page_done(self):
         block = {

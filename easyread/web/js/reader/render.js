@@ -319,10 +319,14 @@
       : "<b>" + PR.t("译文") + "</b>　" + (pages ? (done >= pages ? PR.t("全文 {n} 页", { n: pages }) : PR.t("已译 {done} / {n} 页", { done, n: pages })) : PR.t("尚未处理"))) +
       (tr.note ? "　" + PR.esc(tr.note) : "") +
       "";
+    const hasOrig = !!m.title_en, mainKey = hasOrig ? "title_en" : "title_zh";
+    const mainTitle = m.title_en || m.title_zh || PR.t("（正在识别标题）");
+    const subTitle = m.title_en && m.title_zh && m.title_zh !== m.title_en ? m.title_zh : "";
+    const origLang = m.target === "en" ? "" : "en";
     const editBtn = '<button class="title-edit-btn" data-t="edit-title" title="' + PR.t("编辑翻译标题（也可直接双击标题）") + '" aria-label="' + PR.t("编辑翻译标题") + '">' + PR.icon("edit", "sm") + "</button>";
     return '<header class="paper-head" id="b-head" data-id="head">' + (kicker ? '<div class="kicker">' + kicker + "</div>" : "") +
-      '<h1 data-title-key="title_zh" title="' + PR.t("双击可编辑翻译标题") + '"><span class="title-text">' + (PR.titleHtml ? PR.titleHtml(m.title_zh || m.title_en || PR.t("（正在识别标题）")) : PR.esc(m.title_zh || m.title_en || PR.t("（正在识别标题）"))) + "</span>" + editBtn + "</h1>" +
-      (m.title_zh && m.title_en && m.title_zh !== m.title_en ? '<p class="title-en" lang="' + (m.target === "en" ? "" : "en") + '" data-title-key="title_en">' + (PR.titleHtml ? PR.titleHtml(m.title_en) : PR.esc(m.title_en)) + "</p>" : "") +
+      '<h1 data-title-key="' + mainKey + '"' + (hasOrig && origLang ? ' lang="' + origLang + '"' : '') + ' title="' + PR.t("双击可编辑翻译标题") + '"><span class="title-text">' + (PR.titleHtml ? PR.titleHtml(mainTitle) : PR.esc(mainTitle)) + "</span>" + editBtn + "</h1>" +
+      (subTitle ? '<p class="title-en" lang="' + PR.esc(m.target || "vi") + '" data-title-key="title_zh">' + (PR.titleHtml ? PR.titleHtml(subTitle) : PR.esc(subTitle)) + "</p>" : "") +
       (by ? '<p class="byline">' + by + "</p>" : "") + '<p class="scope">' + scope + "</p>" + creditHtml() + "</header>";
   }
 

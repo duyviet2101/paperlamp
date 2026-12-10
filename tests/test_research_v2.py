@@ -339,7 +339,7 @@ class ResearchV2Test(unittest.TestCase):
         planning_store.summary_move_to_trash(self.root, key)
         planning_store.candidate_save_summary(self.root, key, "New summary", "model")
         trash_id = planning_store.summary_trash_items(self.root)[0]["name"]
-        with self.assertRaisesRegex(ValueError, "已有摘要"):
+        with self.assertRaisesRegex(ValueError, r"đã có bản tóm tắt|已有摘要"):
             planning_store.summary_trash_restore(self.root, trash_id)
         self.assertEqual(planning_store.summary_trash_purge(self.root, trash_id), 1)
         self.assertEqual(planning_store.summaries_list(self.root)[0]["summary_markdown"], "New summary")
@@ -950,7 +950,7 @@ class ResearchV2Test(unittest.TestCase):
             "paper_keys": ["openalex:W2", "openalex:W1"],
         })["path"]
         self.assertEqual([step["paper_key"] for step in reordered["results"]], ["openalex:W2", "openalex:W1"])
-        with self.assertRaisesRegex(ValueError, "重新載入"):
+        with self.assertRaisesRegex(ValueError, r"Tải lại|重新載入"):
             research_v2.post(self.app, "/reading-path/reorder", {
                 "path_id": snapshot["path_id"], "revision": snapshot["revision"],
                 "paper_keys": ["openalex:W2", "openalex:W1"],

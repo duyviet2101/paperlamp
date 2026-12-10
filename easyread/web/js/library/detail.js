@@ -9,16 +9,16 @@
   }
 
 
-  /* 标题可以直接改；哪个在上面看 PR.titles（英文界面看中文译文时英文原标题在上） */
+  /* 标题可以直接改；无论界面语言，原标题始终作为主标题显示在上方，译文标题作副标题显示在下方 */
   function titleFields(i) {
     const field = (cls, key, value, lang) => '<div class="' + cls + '" contenteditable="plaintext-only" data-meta="' + key + '" data-title-source="' + PR.esc(value || "") + '" lang="' + lang + '" spellcheck="false">' + (PR.titleHtml ? PR.titleHtml(value || "") : PR.esc(value || "")) + "</div>";
     const tr = field("%c", "title_zh", i.title_zh, i.target || "zh");
     const en = field("%c", "title_en", i.title_en, "en");
     if (i.display_title) {
       const display = '<div class="title-main" contenteditable="plaintext-only" data-meta="display_title" spellcheck="false">' + PR.esc(i.display_title) + "</div>";
-      return display + tr.replace("%c", "title-sub") + en.replace("%c", "title-sub");
+      return display + en.replace("%c", "title-sub") + tr.replace("%c", "title-sub");
     }
-    return PR.titles(i).main === i.title_zh && i.title_zh ? tr.replace("%c", "title-main") + en.replace("%c", "title-sub") : en.replace("%c", "title-main") + tr.replace("%c", "title-sub");
+    return i.title_en ? en.replace("%c", "title-main") + tr.replace("%c", "title-sub") : tr.replace("%c", "title-main") + en.replace("%c", "title-sub");
   }
 
   function jobHtml(i) {

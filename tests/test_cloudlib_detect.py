@@ -53,7 +53,7 @@ class CloudLibraryDetectionTest(unittest.TestCase):
         selected.mkdir()
         (selected / cloudlib.MIGRATION_MARKER).write_text(json.dumps({"state": "publishing"}))
         self.assertEqual(cloudlib_detect.target_path(selected), selected)
-        with self.assertRaisesRegex(ValueError, "未完成"):
+        with self.assertRaisesRegex(ValueError, r"chưa hoàn tất|未完成"):
             cloudlib.inspect(selected)
 
     def test_empty_current_library_location_uses_exact_path(self):
@@ -65,7 +65,7 @@ class CloudLibraryDetectionTest(unittest.TestCase):
         source = self.root / "custom-library"
         source.mkdir()
         for selected in (source, self.root, source / "nested"):
-            with self.assertRaisesRegex(ValueError, "不能"):
+            with self.assertRaisesRegex(ValueError, r"không được lồng nhau|不能"):
                 cloudlib.move(source, selected, "copy")
 
     def test_existing_file_is_not_treated_as_a_folder(self):

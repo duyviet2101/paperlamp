@@ -32,8 +32,8 @@
         "</div>" + '<div class="settings-sec grid2"><label class="field"><span>' + PR.t("界面主题") + '</span><select class="input" id="themeSel">' +
         PR.opt([["auto", PR.t("跟随系统")], ["light", PR.t("浅色")], ["dark", PR.t("深色")]], s.theme) + "</select></label>" +
         (location.protocol === "file:" ? "" : '<label class="field"><span>' + PR.t("界面语言") + '</span><select class="input" id="langSel">' +
-          PR.opt([["zh-TW", PR.t("繁體中文（台灣）")], ["zh", PR.t("简体中文")], ["en", PR.t("英文")],
-            ["vi", "Tiếng Việt"], // i18n-ok: autonym
+          PR.opt([["vi", "Tiếng Việt"], // i18n-ok: autonym
+            ["en", PR.t("英文")],
             ["auto", PR.t("跟随系统")]], s.lang || PR.langChoice) + "</select></label>") +
         (location.protocol === "file:" ? "" : '<label class="field"><span>' + PR.t("论文译成") + '</span><select class="input" id="targetSel">' +
           PR.opt(PR.TARGETS, s.target || PR.target) + "</select></label>") + "</div>" +

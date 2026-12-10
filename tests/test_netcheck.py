@@ -31,7 +31,7 @@ class NetcheckTest(unittest.TestCase):
         port = s.getsockname()[1]
         s.close()
         msg = netcheck.problem(_api(f"http://127.0.0.1:{port}/v1"), timeout=2)
-        self.assertIn("先把它打开", msg)
+        self.assertRegex(msg, r"dịch vụ đang chạy|先把它打开")
         self.assertTrue(netcheck.offline(msg))
 
     def test_overseas_preset_mentions_vpn(self):
@@ -41,15 +41,15 @@ class NetcheckTest(unittest.TestCase):
 
     def test_explain_adds_hint_only_for_network_errors(self):
         cfg = {"engine": "codex"}
-        self.assertIn("梯子", netcheck.explain(cfg, "stream disconnected before completion"))
-        self.assertIn("节点", netcheck.explain(cfg, "unsupported_country_region_territory"))
+        self.assertRegex(netcheck.explain(cfg, "stream disconnected before completion"), r"VPN hoặc proxy|梯子")
+        self.assertRegex(netcheck.explain(cfg, "unsupported_country_region_territory"), r"khu vực|nút kết nối|节点")
         self.assertEqual(netcheck.explain(cfg, "模型输出里没有 JSON"), "模型输出里没有 JSON")
 
     def test_certificate_failure_is_not_reported_as_vpn_problem(self):
         err = urllib.error.URLError(ssl.SSLCertVerificationError("CERTIFICATE_VERIFY_FAILED"))
         with patch("easyread.netcheck.http.urlopen", side_effect=err) as request:
             message = netcheck.problem({"engine": "codex"})
-        self.assertIn("证书校验失败", message)
+        self.assertRegex(message, r"xác minh chứng chỉ|证书校验失败")
         self.assertNotIn("梯子", message)
         self.assertTrue(netcheck.offline(message))
         self.assertEqual(request.call_count, 1)

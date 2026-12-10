@@ -17,7 +17,9 @@ from pathlib import Path
 # 不导入 config：config 间接导入了很多用 tr 的模块，这里保持没有包内依赖
 EN_PATH = Path(__file__).resolve().parent / "web" / "i18n" / "en.json"
 VI_PATH = EN_PATH.parent / "vi.json"
-CHOICES = ("auto", "zh-TW", "zh", "en", "vi")
+CHOICES = ("auto", "vi", "en")
+_INJECT_CHOICES = (*CHOICES, "zh-TW", "zh")
+DEFAULT_LANG = "vi"
 
 
 @lru_cache(maxsize=2)
@@ -47,13 +49,10 @@ def _is_zh(tag: str | None) -> bool:
 
 def _locale(tag: str | None) -> str:
     tag = (tag or "").strip().lower().replace("_", "-")
-    if tag.startswith(("zh-tw", "zh-hk", "zh-mo", "zh-hant")):
-        return "zh-TW"
-    if _is_zh(tag):
-        return "zh"
     if tag.startswith("vi"):
         return "vi"
-    return "en" if tag else "zh-TW"
+    # App UI hides Chinese; any explicit non-Vietnamese locale resolves to English, unset falls back to Vietnamese.
+    return "en" if tag else DEFAULT_LANG
 
 
 @lru_cache(maxsize=1)
@@ -70,8 +69,6 @@ def system_lang() -> str:
         try:
             import ctypes
             lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-            if lang_id & 0x3ff == 0x04:
-                return "zh-TW" if lang_id in (0x0404, 0x0C04, 0x1404) else "zh"
             if lang_id & 0x3ff == 0x2A:
                 return "vi"
             return "en"
@@ -84,7 +81,7 @@ def system_lang() -> str:
             return _locale(first)
         except (OSError, subprocess.SubprocessError):
             pass
-    return "zh-TW"
+    return DEFAULT_LANG
 
 
 def choice() -> str:
@@ -93,7 +90,7 @@ def choice() -> str:
         return forced
     from . import prefs
     value = (prefs.load().get("ui") or {}).get("lang")
-    return value if value in CHOICES else "zh-TW"
+    return value if value in CHOICES else DEFAULT_LANG
 
 
 def lang() -> str:
@@ -208,11 +205,11 @@ def _translate_html(page: str, converter) -> str:
 
 def inject(page: str, language: str | None = None) -> str:
     """Set the page locale and embed its interface dictionary for synchronous frontend use."""
-    picked = language if language in CHOICES else choice()  # Settings needs the choice, including auto.
+    picked = language if language in _INJECT_CHOICES else choice()  # Settings needs the choice, including auto.
     language = system_lang() if picked == "auto" else picked
     from . import config, langs  # 用到时再导入，见文件开头
     target = langs.valid(config.load().get("target"))  # 设置里的译文语言：按钮文字、没译过的论文用它
-    html_lang = {"zh-TW": "zh-TW", "zh": "zh-CN", "en": "en", "vi": "vi"}.get(language, "zh-TW")
+    html_lang = {"zh-TW": "zh-TW", "zh": "zh-CN", "en": "en", "vi": "vi"}.get(language, DEFAULT_LANG)
     page = page.replace('<html lang="zh-CN">', f'<html lang="{html_lang}" data-lang-choice="{picked}" data-target="{target}">', 1)
     converter = _tw_converter() if language == "zh-TW" else None
     if converter:

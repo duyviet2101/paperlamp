@@ -347,16 +347,22 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
 
     # Head
     kicker = "　·　".join(filter(None, [meta.get("arxiv"), meta.get("venue"), meta.get("date")]))
-    title = meta.get("title_zh") or meta.get("title_en") or meta.get("title") or i18n.tr("论文", lang)
     title_en = meta.get("title_en")
+    title_zh = meta.get("title_zh")
+    has_orig = bool(title_en)
+    main_key = "title_en" if has_orig else "title_zh"
+    main_title = title_en or title_zh or meta.get("title") or i18n.tr("论文", lang)
+    sub_title = title_zh if (has_orig and title_zh and title_zh != title_en) else ""
     byline = "　·　".join(filter(None, [meta.get("authors"), meta.get("affiliation")]))
 
     head_parts = ['<header class="paper-head" id="b-head" data-id="head">']
     if kicker:
         head_parts.append(f'<div class="kicker">{htmllib.escape(kicker)}</div>')
-    head_parts.append(f'<h1 data-title-key="title_zh"><span class="title-text">{_inline_md(title, math_map, ref_ids)}</span></h1>')
-    if title_en and title_en != title:
-        head_parts.append(f'<p class="title-en" lang="en">{_inline_md(title_en, math_map, ref_ids)}</p>')
+    orig_attr = ' lang="en"' if (has_orig and meta.get("target") != "en") else ''
+    head_parts.append(f'<h1 data-title-key="{main_key}"{orig_attr}><span class="title-text">{_inline_md(main_title, math_map, ref_ids)}</span></h1>')
+    if sub_title:
+        sub_lang = htmllib.escape(meta.get("target") or "vi")
+        head_parts.append(f'<p class="title-en" lang="{sub_lang}">{_inline_md(sub_title, math_map, ref_ids)}</p>')
     if byline:
         head_parts.append(f'<p class="byline">{htmllib.escape(byline)}</p>')
     head_parts.append('</header>')
@@ -490,7 +496,7 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
 def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, extra: dict | None = None, lang: str | None = None, mobile: bool = False) -> Path:
     """assets：图片不内嵌、另存到这个目录（放到网站上时页面小很多，图按需加载）；extra：额外写进页面数据的内容；lang：界面语言，默认跟当前设置。
     mobile：手机版，只读；不带 PDF 原页图（没译的页除外，正文里要用它），体积小很多。"""
-    lang = lang if lang in i18n.CHOICES else i18n.lang()
+    lang = lang if lang in i18n._INJECT_CHOICES else i18n.lang()
     lang = i18n.system_lang() if lang == "auto" else lang
     page = i18n.inject((WEB / "reader.html").read_text(encoding="utf-8"), lang)
     if mobile:
@@ -543,7 +549,7 @@ def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, ex
     data.update({"paper": paper, "images": images}, **(extra or {}))
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     page = page.replace("<!--PR:DATA-->", f'<script id="pr-data" type="application/json">{payload}</script>')
-    title = paper.get("meta", {}).get("title_zh") or paper.get("meta", {}).get("title_en") or i18n.tr("论文", lang)
+    title = paper.get("meta", {}).get("title_en") or paper.get("meta", {}).get("title_zh") or i18n.tr("论文", lang)
     page = re.sub(r"<title>.*?</title>", lambda _: f"<title>{htmllib.escape(title)}</title>", page, count=1)
 
     # Pre-render static readable paper markup into <article id="paper"> so viewers without JS

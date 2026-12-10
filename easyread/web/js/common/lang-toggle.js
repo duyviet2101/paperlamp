@@ -6,7 +6,7 @@
   if (!btn) return;
   if (location.protocol === "file:") { btn.hidden = true; return; }
   // Language names stay in their own language so each one is recognisable from any interface.
-  const LANGS = [["zh-TW", "繁中", "繁體中文"], ["zh", "简中", "简体中文"], ["en", "EN", "English"], ["vi", "VI", "Tiếng Việt"]];  // i18n-ok
+  const LANGS = [["vi", "VI", "Tiếng Việt"], ["en", "EN", "English"]];  // i18n-ok
   const current = LANGS.find(([id]) => id === PR.lang) || LANGS[0];
   btn.textContent = current[1];
   btn.title = PR.t("界面语言") + ": " + current[2];

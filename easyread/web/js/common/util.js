@@ -57,20 +57,30 @@ window.PR = window.PR || {};
     return title.slice(0, maxLen - 1) + "…";
   };
 
-  /* 论文标题哪个当主标题：译文语言和界面语言一样时用译文标题（中文界面看中文译文），
-     否则用英文原标题，译文标题放第二行。short 是侧栏用的短标题 */
+  /* 始终以论文原标题为主标题（最上方最大字号），译文标题作为副标题显示在下方；仅在没有原标题时回退到译文标题。short 是侧栏用的短标题 */
   PR.titles = function (i) {
     const tr = i.title_zh || "", en = i.title_en || "", lang = i.target || "zh";
     if (i.display_title) {
-      const useTranslation = tr && (PR.lang === lang || !en);
-      const sub = useTranslation ? tr : en;
-      return { main: i.display_title, short: i.display_title, sub: sub === i.display_title ? "" : sub, subLang: useTranslation ? lang : "en" };
+      const sub = en && en !== i.display_title ? en : (tr && tr !== i.display_title ? tr : "");
+      return { main: i.display_title, short: i.display_title, sub, subLang: sub === en ? "en" : lang };
+    }
+    if (en) {
+      return {
+        main: en,
+        sub: tr && tr !== en ? tr : "",
+        subLang: lang,
+        short: splitShort(en, false) || en,
+      };
     }
     const shortZh = (i.meta_override && i.meta_override.title_zh && !i.meta_override.short_zh)
       ? PR.deriveShortTitle(tr, true)
       : (i.short_zh || splitShort(tr, true));
-    if (tr && (PR.lang === lang || !en)) return { main: tr, sub: en, subLang: "en", short: shortZh };
-    return { main: en || PR.t("（未命名）"), sub: tr, subLang: lang, short: splitShort(en, false) || PR.t("（未命名）") };
+    return {
+      main: tr || PR.t("（未命名）"),
+      sub: "",
+      subLang: "en",
+      short: shortZh || PR.t("（未命名）"),
+    };
   };
 
   PR.esc = (s) => String(s == null ? "" : s)

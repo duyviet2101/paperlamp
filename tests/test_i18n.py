@@ -21,7 +21,7 @@ class I18nTest(unittest.TestCase):
         i18n.system_lang.cache_clear()
 
     def test_system_lang_from_electron(self):
-        for tag, want in (("zh-CN", "zh"), ("zh-TW", "zh-TW"), ("zh-HK", "zh-TW"), ("zh-Hant", "zh-TW"), ("en-US", "en"), ("de", "en"), ("ja", "en")):
+        for tag, want in (("vi-VN", "vi"), ("zh-CN", "en"), ("zh-TW", "en"), ("en-US", "en"), ("de", "en"), ("ja", "en")):
             i18n.system_lang.cache_clear()
             with mock.patch.dict(os.environ, {"EASYREAD_SYSTEM_LANG": tag}):
                 self.assertEqual(i18n.system_lang(), want, tag)
@@ -102,11 +102,13 @@ class I18nTest(unittest.TestCase):
         with mock.patch.object(i18n, "lang", lambda: "zh-TW"):
             self.assertEqual(i18n.tr("设置、软件和文件夹"), "設定、軟體和資料夾")
 
-    def test_first_run_choice_defaults_to_traditional_chinese(self):
+    def test_first_run_choice_defaults_to_vietnamese(self):
         from easyread import prefs
         env = {k: v for k, v in os.environ.items() if k != "EASYREAD_LANG"}
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(prefs, "load", lambda: {}):
-            self.assertEqual(i18n.choice(), "zh-TW")
+            self.assertEqual(i18n.choice(), "vi")
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(prefs, "load", lambda: {"ui": {"lang": "zh-TW"}}):
+            self.assertEqual(i18n.choice(), "vi")
 
     def test_inject(self):
         page = '<html lang="zh-CN">\n<head><title>EasyRead</title></head>'

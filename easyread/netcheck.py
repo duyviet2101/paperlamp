@@ -32,8 +32,10 @@ _REGION = re.compile(r"unsupported_country|not available in your (country|region
 # 自己给出的连不上 / 证书提示里一定带的词（中英文各一套），见到就不再追加建议
 _MARKS = ("目前無法連線至", "無法連線至", "目前的連線位置不受", "請先確認服務已啟動",  # i18n-ok: 關鍵字比對，不會直接顯示。
           "在国内要先打开梯子", "先把它打开", "start it first", "can't connect", "could not connect",  # i18n-ok: 內部比對或資料格式，不會直接顯示。  # i18n-ok: 網路連線錯誤比對字串，不會顯示給使用者。
-          "VPN settings", "service is unavailable in your region", "refused access from your current region")  # i18n-ok
-_CERT_MARKS = ("憑證驗證失敗", "证书校验失败", "certificate verification failed")  # i18n-ok
+          "VPN settings", "service is unavailable in your region", "refused access from your current region",  # i18n-ok
+          "không thể kết nối với", "từ chối truy cập từ khu vực của bạn")  # i18n-ok: Vietnamese offline/region error markers
+_CERT_MARKS = ("憑證驗證失敗", "证书校验失败", "certificate verification failed",  # i18n-ok
+               "không thể xác minh chứng chỉ")  # i18n-ok: Vietnamese cert error marker
 _CERT = re.compile(r"CERTIFICATE_VERIFY_FAILED|certificate verify failed|self.signed certificate|unknown issuer", re.I)
 
 
