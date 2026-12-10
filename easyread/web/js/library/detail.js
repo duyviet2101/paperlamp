@@ -99,10 +99,12 @@
     const readLabel = i.progress > 0.02 ? PR.t("继续阅读 · {pct}%", { pct: Math.round(i.progress * 100) }) : PR.t("开始阅读");
     const status = (L.statuses || [{ id: "unread", label: PR.t("待閱讀") }, { id: "reading", label: PR.t("閱讀中") }, { id: "organizing", label: PR.t("待整理") }, { id: "done", label: PR.t("已完成") }]).filter((s) => s.id !== "paused").map(({ id: k, label: l }) =>
       '<button data-status="' + k + '" class="' + ((i.status || "unread") === k ? "on" : "") + '">' + PR.esc(PR.t(l)) + "</button>").join("");
-    // 分类：全部分类都列出来，点一下放进 / 拿出
-    const allCats = typeof L.cats === "function" ? L.cats() : (L.side && L.side.cats ? L.side.cats : []);
+    // 分类：轻量展示已加入的分类（点一下移出），加号打开分类菜单或新建，并附带智能分类入口
     const catLabel = (c) => PR.catTree ? PR.catTree.label(c) : c;
-    const cats = allCats.map((c) => '<button class="catchip' + ((i.tags || []).includes(c) ? " on" : "") + '" data-cattoggle="' + PR.esc(c) + '">' + PR.icon((i.tags || []).includes(c) ? "check" : "folder", "sm") + PR.esc(catLabel(c)) + "</button>").join("");
+    const cats = (i.tags || []).map((c) =>
+      '<button class="catchip on" type="button" data-cattoggle="' + PR.esc(c) + '" title="' + PR.t("移出“{name}”", { name: PR.esc(catLabel(c)) }) + '">' +
+      PR.icon("tag", "sm") + "<span>" + PR.esc(catLabel(c)) + "</span>" + PR.icon("x", "sm") + "</button>"
+    ).join("");
     box.innerHTML = '<div class="detail-head"><span>' + PR.t("论文详情") + '</span><button class="detail-close" data-d="close" title="' + PR.t("收起（Esc）") + '">' + PR.icon("x", "sm") + "</button></div>" +
       '<div class="detail-inner">' +
       (i.archived ? '<div class="archived-banner">' + PR.icon("archive", "sm") + '<span>' + PR.t("此論文目前已封存，不會出現在閱讀看板中。") + '</span><button class="btn sm accent" data-d="unarchive">' + PR.t("恢復論文") + '</button></div>' : "") +
@@ -114,8 +116,10 @@
       '<button class="btn icon line' + (i.archived ? " on" : "") + '" data-d="archive" title="' + (i.archived ? PR.t("移出封存（恢復）") : PR.t("封存論文（移出看板）")) + '">' + PR.icon("archive", "sm") + "</button>" +
       '<button class="btn icon line" data-d="more" title="' + PR.t("更多：导出、打开文件夹、回收站") + '">' + PR.icon("more", "sm") + "</button></div></div></div>" +
       titleFields(i) +
-      '<div class="cats">' + cats + '<button class="catchip add" data-d="newcat">' + PR.icon("plus", "sm") + PR.t("新分类") + "</button>" +
-      '<input id="catInput" class="catchip" placeholder="' + PR.t("分类名，回车确定") + '" maxlength="' + (PR.catTree ? PR.catTree.MAX_PATH : 120) + '" hidden></div>' +
+      '<div class="cats">' + cats + '<span class="cat-actions"><button class="catchip add" type="button" data-d="newcat">' + PR.icon("plus", "sm") + PR.t("添加分类") + "</button>" +
+      '<input id="catInput" class="catchip" placeholder="' + PR.t("分类名，回车确定") + '" maxlength="' + (PR.catTree ? PR.catTree.MAX_PATH : 120) + '" hidden>' +
+      '<button class="catchip" type="button" data-d="smart-category"' + (L.loadStatus === "ready" && i.ai_indexed !== false && !i.load_error && !i.archived ? "" : " disabled") + '>' + PR.icon("sparkle", "sm") + PR.t("智能分类") + "</button>" +
+      '<button class="catchip" type="button" data-d="suggest-categories"' + (L.loadStatus === "ready" && i.ai_indexed !== false && !i.load_error ? "" : " disabled") + '>' + PR.icon("sparkle", "sm") + PR.t("AI 建议分类") + "</button></span></div>" +
       '<div class="seg">' + status + "</div>" +
       '<div class="kv"><span>' + PR.t("作者") + '</span><span contenteditable="plaintext-only" data-meta="authors">' + PR.esc(i.authors) + "</span>" +
       '<span>' + PR.t("年份") + '</span><span contenteditable="plaintext-only" data-meta="year">' + PR.esc(i.year) + "</span>" +
@@ -167,7 +171,13 @@
   box.addEventListener("focusout", (e) => { if (e.target.matches("[data-meta]")) saveMeta(e.target); });
   box.addEventListener("keydown", (e) => {
     if (e.target.matches("[data-meta]") && e.key === "Enter") { e.preventDefault(); e.target.blur(); }
-    if (e.target.id === "catInput" && e.key === "Enter" && e.target.value.trim()) { L.addCat(e.target.value, L.selected); e.target.value = ""; }
+    if (e.target.id === "catInput" && e.key === "Enter" && e.target.value.trim()) {
+      const val = e.target.value;
+      e.target.value = "";
+      e.target.hidden = true;
+      e.target.blur?.();
+      L.addCat(val, L.selected);
+    }
     if (e.target.id === "catInput" && e.key === "Escape") { e.stopPropagation(); e.target.value = ""; e.target.blur(); }
   });
   /* 新分类：平时是个按钮，点了才变成输入框；没输入就离开，变回按钮 */
@@ -189,7 +199,12 @@
     const d = e.target.closest("[data-d]");
     if (!d) return;
     const act = d.dataset.d;
-    if (act === "newcat") { d.hidden = true; const inp = PR.$("#catInput"); inp.hidden = false; inp.focus(); return; }
+    if (act === "newcat") {
+      if (L.cats && L.cats().length && L.catMenuItems) return PR.menu(d, L.catMenuItems(i.id));
+      d.hidden = true; const inp = PR.$("#catInput"); inp.hidden = false; inp.focus(); return;
+    }
+    if (act === "smart-category") return L.openCategoryMatch && L.openCategoryMatch(i.id);
+    if (act === "suggest-categories") return L.suggestForPaper && L.suggestForPaper(i.id);
     if (act === "close") L.select(null);
     else if (act === "star") L.patch(i.id, { starred: !i.starred });
     else if (act === "archive") {

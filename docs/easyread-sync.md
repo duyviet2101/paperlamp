@@ -71,6 +71,17 @@ after this marker; review them, port what is useful, then move the marker.
 | `0fa3f6b` | Ported | Hugging Face Space share links resolve the hosted `.static.hf.space` iframe while keeping the share URL as source metadata. |
 | `4814af4` | Deferred (CI) | PaperLamp's `.github/workflows/test.yml` does not install Playwright browsers, so the offline Playwright CI job is deferred; reader dock labels were already localized and OpenCode runtime is not used. |
 
+## Batch 7
+
+| EasyRead | Status | Scope |
+|---|---|---|
+| `700a3a0` | Partially ported (filing) | AI category suggestions (`category_suggestions.py`, `category-review.js`, `/api/p/<id>/suggest-categories`, `/api/p/<id>/review-categories`, `category_suggestions` feature toggle, `ai_indexed` & `category_review` item fields, post-translation hook). Chat sources were ported in Batch 5; fonts and watched folders remain outside this batch. |
+| `83758aa` | Ported | Criteria-based screening endpoint (`category_match.py`, `/api/p/<id>/match-category`) with verbatim original-text quote verification and atomic `add_category` patch in `store.py`. |
+| `df6d80a` | Ported | Durable similar-paper screening and smart filing (`similar_papers.py`, `similar_tasks.py`, `/api/library/similar*`, `category-picker.js`, `category-match.js`, `#categoryMatch` dialog, library toolbar/sidebar/detail entries). |
+| `1571233` | Partially ported (smart filing) | On-demand `/api/library/similar/recommend` folder name suggestion and category picker refinements. PDF follow and Codex catalog were ported in Batches 4–5; library zoom stays outside this batch. |
+| `ff7bec6` | Partially ported | Lightweight detail category chips with tag icon and remove button, `添加分类` menu trigger, and unified category wording in `category-match.js`. Linked-folder icons stay outside this batch (no watched folders yet). |
+| `869f302` | Ported | Language-neutral `"+ "` prefix for creating a new category in `category-picker.js`. |
+
 ## Already in PaperRead (ported upstream by YuriyLin, possibly in a different form)
 
 #144 bold/italic + internal links (`emphasis.py`, `xrefs.py`), #92 math delimiter checks, #97 PDF text selection,

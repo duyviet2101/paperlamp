@@ -46,6 +46,8 @@
       <span class="count" id="count"></span>
       <span class="grow"></span>
       <button class="btn sm line" id="libraryAskBtn" type="button">全库问 AI</button>
+      <button class="btn sm line" id="categoryQueueBtn" type="button" hidden>分类建议</button>
+      <button class="btn sm line" id="smartCategoryBtn" type="button">智能分类</button>
       <button class="btn sm line danger" id="stopAllBtn" hidden></button>
       <button class="btn sm line" id="pickBtn" disabled></button>
       <div class="batch-bar" id="batchBar"></div>
@@ -76,6 +78,29 @@
   <div class="ask-answer"></div>
   <ol class="ask-sources"></ol>
 </dialog>
+<dialog class="lib-ai-dialog" id="categoryQueue" aria-labelledby="categoryQueueTitle">
+  <header><h2 id="categoryQueueTitle">分类建议</h2><button type="button" class="btn" data-close>稍后处理</button></header>
+  <p class="hint">每篇单独确认。可以修改分类名称，或跳过这篇论文。</p>
+  <div class="review-list"></div><p class="hint" role="status"></p>
+</dialog>
+<dialog class="lib-ai-dialog" id="categoryMatch" aria-labelledby="categoryMatchTitle">
+  <header><h2 id="categoryMatchTitle">智能分类</h2><button type="button" class="btn icon" data-close aria-label="关闭"></button></header>
+  <form data-setup>
+    <label for="similarSeed">主论文</label>
+    <div class="match-picker">
+      <input id="similarSeed" class="input" placeholder="输入论文标题" autocomplete="off">
+      <button type="button" tabindex="-1" aria-label="选择主论文"></button>
+    </div>
+    <label for="similarNote">备注（选填）</label>
+    <input id="similarNote" class="input" maxlength="2000" placeholder="研究主题">
+    <footer><button type="submit" class="btn accent" data-start>查找</button></footer>
+  </form>
+  <section class="match-history" hidden>
+    <h3>最近查找</h3>
+    <div data-results></div>
+  </section>
+  <p class="hint" data-error role="alert" hidden></p>
+</dialog>
 <div class="dialog-backdrop" id="importDlg"><div class="dialog" role="dialog" aria-label="导入论文"></div></div>
 <div class="dialog-backdrop" id="bulkDlg"><div class="dialog" role="dialog" aria-label="成批导入"></div></div>
 <div class="dialog-backdrop" id="settingsDlg"><div class="dialog wide" role="dialog" aria-label="设置"></div></div>
@@ -100,6 +125,9 @@
 <script src="/web/js/common/theme.js"></script>
 <script src="/web/js/common/lang-toggle.js"></script>
 <script src="/web/js/library/app.js"></script>
+<script src="/web/js/library/category-review.js"></script>
+<script src="/web/js/library/category-picker.js"></script>
+<script src="/web/js/library/category-match.js"></script>
 <script src="/web/js/library/library-search.js"></script>
 <script src="/web/js/common/cite.js"></script>
 <script src="/web/js/common/cite-zotero.js"></script>
