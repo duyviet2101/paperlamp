@@ -197,6 +197,7 @@ class ChatClaudeLeanTest(unittest.TestCase):
         a = calls[0]
         self.assertEqual(a[a.index("--tools") + 1], "Read")
         self.assertIn("--strict-mcp-config", a)
+        self.assertIs(json.loads(a[a.index("--settings") + 1])["disableAllHooks"], True)  # no user hooks
         self.assertEqual(a[a.index("--model") + 1], "opus")
         self.assertEqual(a[a.index("--effort") + 1], "high")
 

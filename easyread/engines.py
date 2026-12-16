@@ -93,6 +93,9 @@ def who(cfg: dict) -> str:
 # ---------- 本机 CLI ----------
 _NO_WINDOW = 0x08000000 if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
 # stream-json 比 json 多一条 rate_limit_event（订阅额度用了百分之几）；-p 下用它必须加 --verbose
+# The user's own hooks (desktop notifications, session logging…) are meant for their interactive sessions.
+# Without this, every translated page fires them, e.g. one "Claude Code" notification per page.
+CLAUDE_NO_HOOKS = ["--settings", '{"disableAllHooks":true}']
 _CLAUDE_ARGS = ["--output-format", "stream-json", "--verbose", "--allowedTools", "Read", "--strict-mcp-config",
                 "--disable-slash-commands", "--no-session-persistence"]
 
@@ -115,7 +118,7 @@ def run_claude(c: dict, prompt: str, cwd: Path, cancel=None, meter=None) -> str:
     exe = claude_path(c)
     if not exe:
         raise EngineError(tr("找不到 Claude Code 命令：{cmd}（先装好并登录 Claude Code）", cmd=c.get("command") or "claude"))
-    args = [exe, "-p", *_CLAUDE_ARGS]
+    args = [exe, "-p", *CLAUDE_NO_HOOKS, *_CLAUDE_ARGS]
     if c.get("model"):
         args += ["--model", c["model"]]
     args += list(c.get("extra_args") or [])

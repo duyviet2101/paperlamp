@@ -110,6 +110,12 @@ class EngineLeanTest(unittest.TestCase):
         self.assertIn("--tools", calls[0])
         self.assertNotIn("--tools", calls[1])
 
+    def test_claude_never_runs_the_users_hooks(self):
+        for c in ({"lean": True}, {}):
+            _, calls = self.run_claude(c, ["ok"])
+            settings = json.loads(calls[0][calls[0].index("--settings") + 1])
+            self.assertIs(settings["disableAllHooks"], True)
+
     def test_claude_other_errors_not_retried(self):
         with self.assertRaises(engines.EngineError):
             self.run_claude({"lean": True}, [engines.EngineError("network down")])

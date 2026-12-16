@@ -92,7 +92,7 @@ def probe_claude(c: dict, version: str) -> None:
 
 def _probe(exe: str, version: str) -> None:
     for alias in [a for a, _, _ in CLAUDE_ALIASES] + ["_default"]:  # _default：不带 --model，看它默认用哪个
-        proc = engines._popen([exe, "-p", *([] if alias == "_default" else ["--model", alias]), "--output-format", "stream-json", "--verbose",
+        proc = engines._popen([exe, "-p", *engines.CLAUDE_NO_HOOKS, *([] if alias == "_default" else ["--model", alias]), "--output-format", "stream-json", "--verbose",
                                "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"],
                               Path(tempfile.gettempdir()))
         try:
