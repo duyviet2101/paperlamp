@@ -213,8 +213,8 @@ def run_antigravity(c: dict, prompt: str, cwd: Path, cancel=None, meter=None) ->
     model = (c.get("model") or "").strip()
     effort = (c.get("reasoning_effort") or "").strip()
     if model:
-        clean_model = re.sub(r"-(low|medium|high|xhigh|max)$", "", model)
-        args += ["--model", clean_model]
+        # an id such as gemini-4-neon-low already names an effort; drop it only when another one is chosen
+        args += ["--model", re.sub(r"-(low|medium|high|xhigh|max)$", "", model) if effort else model]
     if effort:
         args += ["--effort", effort]
     args += list(c.get("extra_args") or [])

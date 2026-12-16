@@ -63,7 +63,35 @@ class AntigravityEngineTest(unittest.TestCase):
 
         listing = cli_models.listing()
         self.assertIn("antigravity", listing)
-        self.assertTrue(len(listing["antigravity"]["models"]) > 0)
+        self.assertIsInstance(listing["antigravity"]["models"], list)
+
+    MODELS = ("Fetching available models...\n"
+              "gemini-4-neon-high\tGemini 4 Neon (High)\n"
+              "gemini-4-neon-low\tGemini 4 Neon (Low)\n"
+              "gemini-pro-orchestrator\tOrchestrator (Carbon)\n")
+
+    def test_list_comes_from_the_cli(self):
+        done = mock.Mock(stdout=self.MODELS, stderr="", returncode=0)
+        with mock.patch.dict(cli_models._agy_cache, clear=True), \
+                mock.patch("easyread.engines.antigravity_path", return_value="/x/agy"), \
+                mock.patch("easyread.cli_models.subprocess.run", return_value=done) as run:
+            got = cli_models.antigravity()
+            cli_models.antigravity()
+            self.assertEqual(run.call_count, 1)  # cached
+            run.side_effect = OSError("offline")
+            self.assertEqual(cli_models.antigravity(fresh=True)["models"], got["models"])  # keeps the last good list
+            with self.assertRaises(ValueError):
+                chat_options.apply({"engine": "antigravity", "antigravity": {"model": "gemini-4-neon"}}, {"reasoning_effort": "max"})
+        self.assertEqual(got["default"], "gemini-4-neon")
+        self.assertEqual(got["models"], [
+            {"id": "gemini-4-neon", "name": "Gemini 4 Neon", "reasoning_levels": ["low", "high"]},
+            {"id": "gemini-pro-orchestrator", "name": "Orchestrator (Carbon)", "reasoning_levels": []}])
+
+    def test_no_invented_models_when_the_cli_fails(self):
+        with mock.patch.dict(cli_models._agy_cache, clear=True), \
+                mock.patch("easyread.engines.antigravity_path", return_value="/x/agy"), \
+                mock.patch("easyread.cli_models.subprocess.run", side_effect=OSError("boom")):
+            self.assertEqual(cli_models.antigravity()["models"], [])
 
     def test_chat_models_engine_cfg(self):
         cfg = config.load()

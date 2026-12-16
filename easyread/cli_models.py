@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from . import chat_models, codex_catalog, engines
@@ -110,45 +113,63 @@ def _probe(exe: str, version: str) -> None:
     chat_models.remember("_claude_version", version)
 
 
-def antigravity() -> dict:
-    """查 Antigravity CLI (agy) 的可用模型，去除 (High) 等推理強度後綴避免與推理強度設定混淆。"""
-    seen_ids = set()
-    models = []
-    exe = engines.antigravity_path({"command": "agy"})
+_EFFORT = re.compile(r"-(low|medium|high|xhigh|max)$")
+_EFFORT_ORDER = ["low", "medium", "high", "xhigh", "max"]
+_agy_cache: dict = {}
+_agy_lock = threading.Lock()
+
+
+def parse_antigravity(text: str) -> list[dict]:
+    """Parse `agy models` (one "id<TAB>name" per model and effort) into one entry per model.
+    reasoning_levels is empty for models that reject --effort."""
+    models: dict[str, dict] = {}
+    for line in text.splitlines():
+        raw_id, tab, raw_name = line.strip().partition("\t")
+        raw_id = raw_id.strip()
+        if not tab or not raw_id:  # "Fetching available models..." and other notices
+            continue
+        hit = _EFFORT.search(raw_id)
+        mid = raw_id[:hit.start()] if hit else raw_id
+        name = re.sub(r"\s*\((Low|Medium|High|XHigh|Max)\)$", "", raw_name.strip(), flags=re.I) if hit else raw_name.strip()
+        m = models.setdefault(mid, {"id": mid, "name": name or mid, "reasoning_levels": []})
+        if hit and hit.group(1) not in m["reasoning_levels"]:
+            m["reasoning_levels"].append(hit.group(1))
+    for m in models.values():
+        m["reasoning_levels"].sort(key=_EFFORT_ORDER.index)
+    return list(models.values())
+
+
+def _fetch_antigravity(c: dict) -> None:
+    models: list[dict] = []
+    exe = engines.antigravity_path(c)
     if exe:
         try:
-            res = subprocess.run([exe, "models"], capture_output=True, text=True, timeout=10, creationflags=engines._NO_WINDOW)
-            for line in res.stdout.splitlines():
-                line = line.strip()
-                if not line or line.startswith("Fetching"):
-                    continue
-                parts = line.split("\t", 1)
-                raw_id = parts[0].strip()
-                raw_name = parts[1].strip() if len(parts) > 1 else raw_id
-                clean_id = re.sub(r"-(low|medium|high|xhigh|max)$", "", raw_id)
-                clean_name = re.sub(r"\s*\((Low|Medium|High|XHigh|Max)\)", "", raw_name, flags=re.I).strip()
-                if clean_id and clean_id not in seen_ids:
-                    seen_ids.add(clean_id)
-                    models.append({"id": clean_id, "name": clean_name or clean_id})
-        except Exception:
-            pass
-    if not models:
-        models = [
-            {"id": "gemini-4-argon", "name": "Gemini 4 Argon"},
-            {"id": "gemini-3.8-flash", "name": "Gemini 3.8 Flash"},
-            {"id": "claude-opus-5-5", "name": "Claude Opus 5.5"},
-            {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"},
-            {"id": "gpt-oss-120b", "name": "GPT-OSS 120B"},
-        ]
-    return {
-        "default": "gemini-4-argon",
-        "models": models,
-        "configured_reasoning": "",
-    }
+            res = subprocess.run([exe, "models"], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                                 errors="replace", timeout=20, creationflags=engines._NO_WINDOW)
+            models = parse_antigravity(res.stdout)
+            if not models:
+                log.warning("agy models returned no models (exit %s): %s", res.returncode, (res.stderr or res.stdout).strip()[:300])
+        except (OSError, subprocess.SubprocessError):
+            log.warning("agy models failed", exc_info=True)
+    if models or not exe or not _agy_cache.get("models"):  # a failed refresh keeps the last good list
+        _agy_cache["models"] = models
+    _agy_cache["at"] = time.time()
 
 
-def listing(codex_options=None, fresh=False) -> dict:
-    return {"claude": claude(), "codex": codex(codex_options, fresh), "antigravity": antigravity()}
+def antigravity(c: dict | None = None, fresh: bool = False, wait: bool = True) -> dict:
+    """Models the installed Antigravity CLI offers right now. `agy models` takes seconds, so the list is cached for
+    5 minutes; wait=False never runs the CLI (used for labels). No list means no models: never guess names."""
+    if wait and (fresh or time.time() - _agy_cache.get("at", 0) > 300):
+        asked = time.time()
+        with _agy_lock:
+            if _agy_cache.get("at", 0) < asked and (fresh or asked - _agy_cache.get("at", 0) > 300):
+                _fetch_antigravity(c or {"command": "agy"})
+    models = list(_agy_cache.get("models") or [])
+    return {"default": models[0]["id"] if models else "", "models": models, "configured_reasoning": ""}
+
+
+def listing(codex_options=None, fresh=False, agy_options=None) -> dict:
+    return {"claude": claude(), "codex": codex(codex_options, fresh), "antigravity": antigravity(agy_options, fresh)}
 
 
 def engine_label(cfg: dict) -> str:

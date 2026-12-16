@@ -12,6 +12,10 @@
       const source = catalog && catalog.codex;
       const hit = source && (source.models || []).find((x) => x.id === (m.model || source.default));
       if (m.engine === "codex" && hit && hit.reasoning_levels && hit.reasoning_levels.length) return hit.reasoning_levels;
+      if (m.engine === "antigravity") {  // each agy model has its own levels; some take none
+        const agy = ((catalog && catalog.antigravity && catalog.antigravity.models) || []).find((x) => x.id === m.model);
+        if (agy && agy.reasoning_levels) return agy.reasoning_levels;
+      }
       return ["low", "medium", "high", "xhigh", "max"];
     },
     value(st, m) { return st.chatOptions.reasoning_effort || m.reasoning_effort || ""; },
@@ -22,7 +26,6 @@
       if (cat.configured_reasoning) return cat.configured_reasoning;
       if (m.engine === "openai" && m.preset === "ollama") return "none";
       if (m.engine === "codex") { const hit = (cat.models || []).find((x) => x.id === (m.model || cat.default)); return (hit && hit.default_reasoning) || ""; }
-      if (m.engine === "antigravity") return ["low", "medium", "high", "xhigh", "max"];
       if (m.engine !== "claude") return "";
       const hit = (cat.models || []).find((x) => x.id === m.model);
       const actual = (hit && hit.actual) || (m.model ? "" : cat.default) || m.label || "";

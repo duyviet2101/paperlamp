@@ -4,13 +4,7 @@
   "use strict";
   const FALLBACK = { claude: { models: [{ id: "opus", name: "Opus", desc: PR.t("最强") }, { id: "sonnet", name: "Sonnet", desc: PR.t("快、省") }, { id: "haiku", name: "Haiku", desc: PR.t("最快最省") }] },
     codex: { default: "", models: [] },
-    antigravity: { default: "gemini-4-argon", models: [
-      { id: "gemini-4-argon", name: "Gemini 4 Argon" },
-      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
-      { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
-      { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-      { id: "gpt-oss-120b", name: "GPT-OSS 120B" }
-    ] } };
+    antigravity: { default: "", models: [] } };
   const lists = (s) => (s.models || FALLBACK);
 
   /* 下拉框的选项：[[value, label]]，选项就写模型名。Codex 一个模型都没查到时才留一项“Codex 默认” */
@@ -56,7 +50,7 @@
     let levels = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
     if (f.kind === "codex") levels = model && model.reasoning_levels && model.reasoning_levels.length ? model.reasoning_levels : ["low", "medium", "high", "xhigh", "max"];
     if (f.kind === "claude") levels = /haiku/i.test(f.model) ? [] : ["low", "medium", "high", "xhigh", "max"];
-    if (f.kind === "antigravity") levels = ["low", "medium", "high", "xhigh", "max"];
+    if (f.kind === "antigravity") levels = model && model.reasoning_levels ? model.reasoning_levels : ["low", "medium", "high", "xhigh", "max"];
     const opts = [["", PR.modelDefaultLabel(s, f, "reasoning_effort")], ...levels.map((v) => [v, v])];
     if (f.reasoning_effort && !levels.includes(f.reasoning_effort)) opts.push([f.reasoning_effort, f.reasoning_effort]);
     const field = (key, label, options) => '<label class="field"><span>' + label + '</span><select class="input" data-reasoning="' + key + '">' + PR.opt(options, f[key] || "") + '</select></label>';

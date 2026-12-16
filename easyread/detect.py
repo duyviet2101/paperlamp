@@ -58,6 +58,9 @@ def _refresh(cfg: dict) -> dict:
     if out.get("claude", {}).get("found"):
         from .cli_models import probe_claude
         threading.Thread(target=probe_claude, args=(cfg["claude"], out["claude"]["version"]), daemon=True).start()
+    if out.get("antigravity", {}).get("found"):  # warm the model list so settings open at once
+        from .cli_models import antigravity
+        threading.Thread(target=antigravity, args=(cfg["antigravity"],), daemon=True).start()
     return out
 
 
