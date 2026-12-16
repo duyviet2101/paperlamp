@@ -85,6 +85,22 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(states, ["queued", "queued"])
         self.assertEqual(resumed.bulk.qsize(), 1)
 
+    def test_restart_keeps_queue_order_with_the_interrupted_paper_first(self):
+        saved = {"paper0001": ("queued", "03"), "paper0002": ("running", "09"), "paper0003": ("queued", "01"),
+                 "paper0004": ("done", "00"), "paper0005": ("queued", "02")}
+        for pid, (state, second) in saved.items():
+            root = self.lib.root / pid
+            root.mkdir(exist_ok=True)
+            write_json_atomic(root / "paper.json", {"meta": {"pages": [{"n": 1}]}})
+            write_json_atomic(root / "job.json", {"state": state, "updated": f"2026-01-01T00:00:{second}.000+00:00"})
+        expected = ["paper0002", "paper0003", "paper0005", "paper0001"]
+        times = iter(f"2026-01-02T00:00:{n:02d}.000+00:00" for n in range(60))
+        for _ in range(2):  # a second restart must not shuffle the queue either
+            with patch("easyread.jobs.threading.Thread.start"), patch("easyread.jobs.now_iso", side_effect=lambda: next(times)):
+                resumed = Jobs(self.lib)
+            self.assertEqual(list(resumed.bulk.queue), expected)
+        self.assertEqual(Workspace(self.lib.root / "paper0004").load("job")["state"], "done")
+
     def test_small_job_ids_are_unique_with_frozen_clock(self):
         with patch("time.time", return_value=1):
             ids = {self.jobs.submit_small("answer", self.ws.id, note="n1")["id"] for _ in range(10)}

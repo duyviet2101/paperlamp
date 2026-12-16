@@ -120,6 +120,8 @@ class Jobs:
         return n
 
     def _resume(self):
+        """Put unfinished papers back in the order they were queued, the interrupted one first."""
+        waiting = []
         for ws in self.lib.all():
             try:
                 job = ws.load("job") or {}
@@ -128,8 +130,11 @@ class Jobs:
                 log.exception("Cannot resume task; unreadable data file: %s", e.path)
                 continue
             if job.get("state") in ("queued", "running"):
-                self._write(ws, state="queued", message=tr("排队中（服务重启后继续）"))
-                self.bulk.put(ws.id)
+                waiting.append((job["state"] != "running", str(job.get("updated") or ""), ws))
+        # Rewriting "updated" in this order keeps the order across further restarts.
+        for _, _, ws in sorted(waiting, key=lambda w: w[:2]):
+            self._write(ws, state="queued", message=tr("排队中（服务重启后继续）"))
+            self.bulk.put(ws.id)
 
     def _bulk_loop(self):
         while True:
