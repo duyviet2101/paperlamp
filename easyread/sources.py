@@ -304,8 +304,16 @@ def fetch(ref: str, *, web: bool = False) -> tuple[bytes, str, dict]:
     return _from_s2(s2_search_title(ref), f"“{ref}”")
 
 
+def _title_on_page(title: str, text: str) -> bool:
+    """Most title words must be printed on the page (line breaks may split a few)."""
+    words = set(re.findall(r"[^\W_]+", (title or "").casefold()))
+    page = set(re.findall(r"[^\W_]+", text.casefold()))
+    return bool(words) and len(words & page) >= 0.8 * len(words)
+
+
 def enrich(first_page_text: str, meta: dict) -> dict:
-    """本地 PDF：从第一页文字里找 arXiv 编号或 DOI，补全元数据。只补空着的字段。"""
+    """本地 PDF：从第一页文字里找 arXiv 编号或 DOI，补全元数据。只补空着的字段；
+    标题是文件名或 PDF 内嵌的模板名（首页上没有）时也换成查到的标题。"""
     if meta.get("authors") and meta.get("year"):
         return {}
     text = first_page_text[:6000]
@@ -314,8 +322,12 @@ def enrich(first_page_text: str, meta: dict) -> dict:
     if m:
         found = arxiv_meta(m.group(1))
     else:
-        d = DOI_RE.search(text)
-        p = s2_lookup("DOI:" + d.group(1)) if d else None
-        if p:
-            found = _s2_meta(p)
-    return {k: v for k, v in found.items() if v and not meta.get(k)}
+        # The first DOI may belong to a dataset or a cited paper: accept only a title printed on this page.
+        for doi in list(dict.fromkeys(DOI_RE.findall(text)))[:4]:
+            p = s2_lookup("DOI:" + doi)
+            if p and _title_on_page(p.get("title") or "", text):
+                found = _s2_meta(p)
+                break
+    title = meta.get("title_en") or ""
+    replace_title = title == (meta.get("source") or "").removesuffix(".pdf") or not _title_on_page(title, text)
+    return {k: v for k, v in found.items() if v and (not meta.get(k) or (k == "title_en" and replace_title))}

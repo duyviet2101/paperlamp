@@ -376,3 +376,26 @@ test("importFiles reads open dialog none choice before closing dialog inside aut
   const impUrl = apiUrls.find(u => u.startsWith("/api/import?"));
   assert.match(impUrl, /translate=0/);
 });
+
+test("folder dialog offers translating existing PDFs and sends the choice", async () => {
+  const { L, PR, apiCalls } = makeEnv();
+  const made = [];
+  const el = PR.el;
+  PR.el = (...args) => { const n = el(...args); made.push(n); return n; };
+  L.load = async () => {};
+  L.useProjects([{ id: "p1", path: "/tmp/pack", category: "Pack", auto_translate: true, papers: [] }]);
+  L.openFolderDialog({ mode: "edit", category: "Pack" });
+  const [dlg, box] = made;
+  const change = (attr, checked) => dlg.dispatch("change", { target: { checked, matches: s => s === `[${attr}]` } });
+  assert.match(box.innerHTML, /data-fp-existing/);
+  change("data-fp-auto", false);
+  assert.doesNotMatch(box.innerHTML, /data-fp-existing/);
+  change("data-fp-auto", true);
+  change("data-fp-existing", true);
+  const btn = { disabled: false, dataset: { fp: "submit" } };
+  dlg.dispatch("click", { target: { closest: () => btn } });
+  await new Promise(resolve => setImmediate(resolve));
+  const call = apiCalls.find(c => c.url === "/api/library/project-folder");
+  assert.equal(call.opts.body.translate_existing, true);
+  assert.equal(call.opts.body.auto_translate, true);
+});

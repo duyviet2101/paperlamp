@@ -158,6 +158,10 @@
       folderRow +
       '<label class="fp-row last"><span><b>' + PR.t("加入后自动翻译") + "</b><small>" + PR.t("新加入的未译论文自动开始翻译") + "</small></span>" +
       '<input type="checkbox" class="switch" data-fp-auto' + (s.auto ? " checked" : "") + (s.busy ? " disabled" : "") + "></label>" +
+      (s.path && s.auto
+        ? '<label class="fp-row last"><span><b>' + PR.t("同时翻译目录里已有的 PDF") + "</b><small>" + PR.t("不勾选则只翻译之后新加入的 PDF；已译完的会跳过，消耗模型额度") + "</small></span>" +
+          '<input type="checkbox" data-fp-existing' + (s.existing ? " checked" : "") + (s.busy ? " disabled" : "") + "></label>"
+        : "") +
       '<footer><button type="button" class="btn" data-fp="close"' + (s.busy ? " disabled" : "") + ">" + PR.t("取消") + "</button>" +
       '<button type="button" class="btn accent" data-fp="submit"' + (s.busy ? " disabled" : "") + ">" + (create ? PR.t("创建") : PR.t("保存")) + "</button></footer>";
   }
@@ -178,6 +182,7 @@
       origPath: p?.path || "",
       path: p?.path || "",
       auto: Boolean(p?.auto_translate),
+      existing: false,
       busy: false,
     };
     renderDlg();
@@ -185,6 +190,8 @@
     const inp = box.querySelector("[data-fp-name]");
     if (inp) inp.focus();
   };
+
+  const existing = (s) => s.path && s.auto && s.existing ? { translate_existing: true } : {};
 
   async function submitDialog() {
     const s = dlgState;
@@ -202,7 +209,7 @@
       s.busy = true; renderDlg();
       try {
         if (s.path || s.auto) {
-          await save({ category: full, path: s.path, enabled: Boolean(s.path), auto_translate: s.auto });
+          await save({ category: full, path: s.path, enabled: Boolean(s.path), auto_translate: s.auto, ...existing(s) });
         }
         const paperId = s.paperId, hadPath = Boolean(s.path);
         closeDlg();
@@ -220,7 +227,7 @@
       const targetPath = s.path || s.origPath;
       const enabled = Boolean(s.path);
       if (targetPath || s.category) {
-        await save({ ...binding(s.project, s.category), path: s.category ? s.path : targetPath, enabled, auto_translate: s.auto });
+        await save({ ...binding(s.project, s.category), path: s.category ? s.path : targetPath, enabled, auto_translate: s.auto, ...existing(s) });
       }
       closeDlg();
       await L.load();
@@ -269,7 +276,12 @@
       box.querySelector("[data-fp-name]")?.focus();
       return;
     }
-    if (e.target.matches("[data-fp-auto]")) s.auto = e.target.checked;
+    if (e.target.matches("[data-fp-existing]")) { s.existing = e.target.checked; return; }
+    if (e.target.matches("[data-fp-auto]")) {
+      s.auto = e.target.checked;
+      renderDlg();
+      box.querySelector("[data-fp-auto]")?.focus();
+    }
   }
 
   function onDlgKey(e) {

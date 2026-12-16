@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import shutil
 import tempfile
 import threading
 import unittest
@@ -103,6 +104,56 @@ class FolderWatchTest(unittest.TestCase):
             app.jobs.enqueue.assert_called_once_with(ws, translate_after=True, scope=None)
             watch.configure_project("", False, auto_translate=False, category="精读")
             self.assertEqual(watch.projects(), [])
+
+    def test_translate_existing_queues_files_already_in_folder(self):
+        app = MagicMock()
+        app.lib = Library(self.root / "lib5")
+        folder_dir = self.root / "Pack"
+        folder_dir.mkdir()
+        for name in ("todo", "finished", "deleted"):
+            (folder_dir / f"{name}.pdf").write_bytes(_pdf_bytes(name))
+        with (
+            patch("easyread.bulk.folder_watch.config.HOME", self.root),
+            patch("easyread.bulk.folder_watch.config.load", return_value={"engine": "codex"}),
+        ):
+            watch = FolderWatch(app)
+            watch.configure_project(str(folder_dir), True, auto_translate=True, category="Pack")
+            (key,) = watch._roots()
+            translated = lambda: [c.args[0].id for c in app.jobs.enqueue.call_args_list if c.kwargs["translate_after"]]
+            watch._scan(key)
+            watch._scan(key)
+            members = dict(watch._roots()[key]["members"])
+            self.assertEqual(len(members), 3)
+            self.assertEqual(translated(), [])  # Default: only PDFs added later.
+
+            def finish(paper):
+                paper.setdefault("meta", {})["pages"] = [{"n": 1}]
+                paper["translation"] = {"done_pages": [1]}
+                return paper
+
+            app.lib.ws(members["finished.pdf"]).update("paper", finish)
+            shutil.rmtree(app.lib.root / members["deleted.pdf"])
+            # The switch is already on: the explicit choice must still work.
+            watch.configure_project(str(folder_dir), True, auto_translate=True, category="Pack", translate_existing=True)
+            watch._scan(key)
+            watch._scan(key)
+            self.assertEqual(translated(), [members["todo.pdf"]])
+            self.assertIsNone(app.lib.ws(members["deleted.pdf"]))
+
+    def test_translate_existing_on_first_link(self):
+        app = MagicMock()
+        app.lib = Library(self.root / "lib6")
+        folder_dir = self.root / "Fresh"
+        folder_dir.mkdir()
+        (folder_dir / "one.pdf").write_bytes(_pdf_bytes("one"))
+        with patch("easyread.bulk.folder_watch.config.HOME", self.root):
+            watch = FolderWatch(app)
+            watch.configure_project(str(folder_dir), True, auto_translate=True, category="Fresh", translate_existing=True)
+            (key,) = watch._roots()
+            watch._scan(key)
+            watch._scan(key)
+            app.jobs.enqueue.assert_called_once()
+            self.assertTrue(app.jobs.enqueue.call_args.kwargs["translate_after"])
 
     def test_linked_folder_syncs_first_level_subfolders_and_cascades_rename(self):
         app = MagicMock()

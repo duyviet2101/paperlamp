@@ -51,7 +51,8 @@ def post(app, path: str, body: dict):
     if path == "/api/library/project-folder":
         if type(body.get("enabled")) is not bool:
             raise ValueError(tr("请选择是否启用项目文件夹"))
-        project = app.folder_watch.configure_project(where, body["enabled"], body.get("workspace"), body.get("auto_translate"), body.get("category"))
+        project = app.folder_watch.configure_project(where, body["enabled"], body.get("workspace"), body.get("auto_translate"), body.get("category"),
+                                                      body.get("translate_existing") is True)
         return {"id": project}
     if path == "/api/library/project-category":
         if "target" not in body:

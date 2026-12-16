@@ -39,7 +39,7 @@ def prepare(ws: Workspace) -> None:
         meta = paper.setdefault("meta", {})
         meta.update({"pages": pages, "page_count": len(pages)})
         for k, v in extra.items():
-            if not meta.get(k) or (k == "title_en" and meta.get(k) == meta.get("source", "").removesuffix(".pdf")):
+            if not meta.get(k) or k == "title_en":  # enrich 只在标题不可信时才返回 title_en
                 meta[k] = v
     ws.update("paper", apply)
 

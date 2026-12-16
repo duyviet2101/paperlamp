@@ -3124,6 +3124,8 @@
   "已关闭自动翻译": "Auto-translate turned off",
   "已开启加入后自动翻译": "Auto-translate on add turned on",
   "放入关联本机文件夹的 PDF 会自动出现在这里。": "PDFs added to the linked local folder will appear here automatically.",
+  "同时翻译目录里已有的 PDF": "Also translate PDFs already in the folder",
+  "不勾选则只翻译之后新加入的 PDF；已译完的会跳过，消耗模型额度": "Leave off to translate only PDFs added later. Finished papers are skipped. Uses model quota.",
   "新加入的未译论文自动开始翻译": "Newly added untranslated papers start translating automatically",
   "无（顶层分类）": "None (top-level category)",
   "更换": "Change",

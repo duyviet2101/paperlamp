@@ -112,7 +112,11 @@ class FolderWatch:
         ws.patch_item({"add_category": cat})
         return cat not in before
 
-    def configure_project(self, path, enabled, workspace=None, auto_translate=None, category=None):
+    def _needs_translation(self, pid) -> bool:
+        ws = self.app.lib.ws(pid) if pid else None
+        return ws is not None and translation_state(ws.load("paper") or {}, ws.load("job") or {}) in ("queued", "busy")
+
+    def configure_project(self, path, enabled, workspace=None, auto_translate=None, category=None, translate_existing=False):
         if workspace is not None and (not isinstance(workspace, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", workspace)):
             raise ValueError("Invalid workspace id")
         if auto_translate is not None and type(auto_translate) is not bool:
@@ -173,6 +177,12 @@ class FolderWatch:
                     entry["auto_translate"] = auto_translate
                     # Snapshot the files already present when the user turns the switch on.
                     entry["translate_baseline"] = folder_files.walk(root)[1] if auto_translate and root.is_dir() else {}
+                if translate_existing and entry.get("auto_translate"):
+                    # Let the next scan revisit imported but untranslated files; deleted papers stay deleted.
+                    entry["translate_baseline"] = {}
+                    members = entry.get("members", {})
+                    entry["done"] = {name: stamp for name, stamp in entry["done"].items()
+                                     if not self._needs_translation(members.get(name))}
                 if entry != old:
                     roots[key] = entry
                     self._save(roots)
