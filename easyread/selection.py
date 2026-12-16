@@ -11,6 +11,7 @@ import json
 import threading
 from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from . import chat, chat_models, config, engines, glossary, langs
 from .i18n import tr
@@ -20,7 +21,8 @@ from .i18n import tr
 def _translate_cached(prompt: str, config_json: str, root: str) -> str:
     """Process-local LRU of successful answers. The config snapshot and paper folder are part of the key."""
     ecfg = json.loads(config_json)
-    result = "".join(chat.stream(ecfg, prompt, None, threading.Event())).strip()  # cwd=None: no paper tools needed
+    with TemporaryDirectory(prefix="easyread-selection-") as cwd:  # CLI engines need a real folder; empty: no paper tools needed
+        result = "".join(chat.stream(ecfg, prompt, Path(cwd), threading.Event())).strip()
     if not result:
         raise engines.EngineError(tr("模型没有返回译文，请重试"))
     return result

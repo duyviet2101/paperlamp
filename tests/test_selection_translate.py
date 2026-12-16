@@ -25,7 +25,7 @@ class SelectionTranslateTest(unittest.TestCase):
         seen = {}
 
         def fake_stream(ecfg, prompt, cwd, cancel):
-            seen["prompt"], seen["cwd"] = prompt, cwd
+            seen["prompt"], seen["cwd"], seen["cwd_usable"] = prompt, cwd, Path(cwd).is_dir()
             yield "Dịch: khoảng cách"
         with mock.patch.object(selection.chat, "stream", fake_stream):
             out = selection.translate(self.ws, {"anchor": "p1-1", "text": "great-circle distance"})
@@ -33,7 +33,8 @@ class SelectionTranslateTest(unittest.TestCase):
         self.assertIn("Vietnamese", seen["prompt"])
         self.assertIn("IPA (US)", seen["prompt"])
         self.assertIn("We measure the great-circle distance.", seen["prompt"])
-        self.assertIsNone(seen["cwd"])  # no paper tools for vocabulary help
+        self.assertTrue(seen["cwd_usable"])  # CLI engines start in this folder
+        self.assertNotEqual(Path(seen["cwd"]), self.ws.root)  # no paper tools for vocabulary help
 
     def test_sends_title_and_matching_glossary(self):
         paper = json.loads((self.root / "paper.json").read_text(encoding="utf-8"))
