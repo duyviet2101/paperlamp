@@ -74,6 +74,7 @@ class FolderWatch:
                     "subcategories": list(entry.get("subcategories") or []),
                     "auto_translate": entry.get("auto_translate", False),
                     "papers": sorted(set(entry.get("members", {}).values())),
+                    "files": {pid: name for name, pid in entry.get("members", {}).items()},
                     "scan": self.project_scans.get(key, {"state": "scanning"}) if raw_path else {"state": "ready"},
                 })
             return out

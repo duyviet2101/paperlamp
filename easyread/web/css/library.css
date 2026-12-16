@@ -46,6 +46,8 @@
 :root[data-theme="dark"] .thumb:not(.blank) { filter: none; }
 .thumb.blank { background: var(--surface-2); display: grid; place-items: center; color: var(--ink-3); }
 .row .t1 { font: 600 16px/1.5 var(--serif-zh); color: var(--ink); letter-spacing: .01em; display: flex; gap: 6px; align-items: baseline; }
+.file-no { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.side .srow .file-no { font-size: .9em; margin-right: 5px; }
 .row .t1 .star { color: #c9a24a; flex: none; }
 .row .t1 .star svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
 .row .t2 { font: italic 13.5px/1.5 var(--serif-en); color: var(--ink-2); margin-top: 1px; }

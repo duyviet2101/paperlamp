@@ -33,6 +33,17 @@
     return false;
   };
 
+  /* 论文在关联本机文件夹里的相对路径；cat 给了就只看管着这个分类的文件夹 */
+  L.folderFile = (id, cat) => (L.projects || []).find((p) => p.files?.[id] && (!cat || (p.category && T.under(cat, p.category))))?.files[id] || "";
+  /* 文件名开头的编号：“05 Renzini.pdf” → “05”；“2026 report”这种年份不算 */
+  L.fileNo = (file) => (/^(\d{1,3})(?=[\s._)-])/.exec(String(file || "").split(/[\\/]/).pop()) || [])[1] || "";
+  L.byFile = (cat) => (a, b) => {
+    const x = L.folderFile(a.id, cat), y = L.folderFile(b.id, cat);
+    if (!x || !y) return x ? -1 : y ? 1 : PR.titles(a).main.localeCompare(PR.titles(b).main, PR.lang);
+    return x.localeCompare(y, PR.lang, { numeric: true });
+  };
+  L.fileNoHtml = (file) => { const n = L.fileNo(file); return n ? '<span class="file-no" title="' + PR.esc(file) + '">' + n + "</span>" : ""; };
+
   L.useProjects = function (projects) {
     L.projects = Array.isArray(projects) ? projects : [];
     const base = (L.VIEWS || []).filter((v) => !String(v[0]).startsWith("project-"));

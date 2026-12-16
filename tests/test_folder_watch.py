@@ -124,6 +124,7 @@ class FolderWatchTest(unittest.TestCase):
             watch._scan(key)
             members = dict(watch._roots()[key]["members"])
             self.assertEqual(len(members), 3)
+            self.assertEqual(watch.projects()[0]["files"], {pid: name for name, pid in members.items()})
             self.assertEqual(translated(), [])  # Default: only PDFs added later.
 
             def finish(paper):

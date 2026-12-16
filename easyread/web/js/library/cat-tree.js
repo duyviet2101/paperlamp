@@ -57,7 +57,7 @@
     const out = [];
     const walk = (par) => T.children(cats, par).forEach((c) => {
       if (skip(c)) return;
-      const depth = T.depth(c), papers = T.direct(items, c);
+      const depth = T.depth(c), papers = o.sort ? o.sort(c, T.direct(items, c)) : T.direct(items, c);
       const kids = T.hasChildren(cats, c) || papers.length > 0, isOpen = kids && open(c);
       out.push({ type: "cat", c, depth, kids, open: isOpen });
       if (!isOpen) return;

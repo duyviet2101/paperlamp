@@ -3126,6 +3126,7 @@
   "放入关联本机文件夹的 PDF 会自动出现在这里。": "Tệp PDF thả vào thư mục máy đã liên kết sẽ tự động xuất hiện tại đây.",
   "同时翻译目录里已有的 PDF": "Dịch cả PDF đã có trong thư mục",
   "不勾选则只翻译之后新加入的 PDF；已译完的会跳过，消耗模型额度": "Không chọn thì chỉ dịch PDF thêm vào sau này. Bài đã dịch xong sẽ được bỏ qua. Tốn hạn mức mô hình.",
+  "文件名（关联文件夹）": "Tên file (thư mục liên kết)",
   "新加入的未译论文自动开始翻译": "Bài chưa dịch mới thêm vào sẽ tự động bắt đầu dịch",
   "无（顶层分类）": "Không (thư mục gốc)",
   "更换": "Đổi",

@@ -15,11 +15,11 @@
   const lvl = (d) => ' style="--lvl:' + d + '"';
   const more = '<span class="more" data-more title="' + PR.t("更多") + '">' + PR.icon("more", "sm") + "</span>";
 
-  function leafRow(i, d) {
+  function leafRow(i, d, cat) {
     const t = PR.titles(i);
     const tip = !i.display_title && PR.titleText ? PR.titleText(t.main) : t.main;
     return '<div class="srow tree leaf' + (L.selected === i.id ? " sel" : "") + '" data-leaf="' + i.id + '" draggable="true"' + lvl(d) + ' title="' + PR.esc(tip) + '">' + PR.foldSlot(false) + PR.icon("page", "sm") +
-      '<span class="t">' + (!i.display_title && PR.titleHtml ? PR.titleHtml(t.short) : PR.esc(t.short)) + "</span>" + more + "</div>";
+      (L.fileNoHtml ? L.fileNoHtml(L.folderFile(i.id, cat)) : "") + '<span class="t">' + (!i.display_title && PR.titleHtml ? PR.titleHtml(t.short) : PR.esc(t.short)) + "</span>" + more + "</div>";
   }
   const moreRow = (c, n, d) => '<div class="srow tree show-all" data-all-in="' + PR.esc(c) + '"' + lvl(d) + ">" + PR.foldSlot(false) + '<span class="t">' + PR.t("还有 {n} 篇", { n }) + "</span></div>";
 
@@ -27,9 +27,11 @@
   PR.sideTreeHtml = function (cats, o) {
     const byTitle = (a, b) => PR.titles(a).short.localeCompare(PR.titles(b).short, PR.lang);
     const items = L.items.filter((i) => !i.archived && (i.tags || []).length).sort(byTitle);
-    const rows = T.rows(cats, items, { open: (c) => L.isOpen(c) || o.addUnder === c, skip: o.skip, limit: LIMIT, full: (c) => full.has(c) });
+    const rows = T.rows(cats, items, { open: (c) => L.isOpen(c) || o.addUnder === c, skip: o.skip, limit: LIMIT,
+      sort: (c, papers) => (L.folderFile && papers.some((i) => L.folderFile(i.id, c)) ? papers.slice().sort(L.byFile(c)) : papers),  // 关联文件夹里按文件名
+      full: (c) => full.has(c) });
     return rows.map((r) => {
-      if (r.type === "paper") return leafRow(r.item, r.depth);
+      if (r.type === "paper") return leafRow(r.item, r.depth, r.cat);
       if (r.type === "more") return moreRow(r.cat, r.n, r.depth);
       return o.catRow(r.c, r.kids, r.open) + (o.addUnder === r.c ? o.addRow(r.depth + 1) : "");
     }).join("");

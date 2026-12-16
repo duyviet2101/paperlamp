@@ -399,3 +399,17 @@ test("folder dialog offers translating existing PDFs and sends the choice", asyn
   assert.equal(call.opts.body.translate_existing, true);
   assert.equal(call.opts.body.auto_translate, true);
 });
+
+test("linked folder papers sort by file name and show the file number only there", () => {
+  const { PR, L } = makeEnv();
+  L.useProjects([{ id: "p1", path: "/tmp/pack", category: "Pack", papers: ["a", "b", "c"],
+    files: { a: "1 - X/10 Grimm 2005.pdf", b: "1 - X/02 Maki 2024.pdf", c: "1 - X/2026 report.pdf" } }]);
+  const items = ["z", "c", "a", "b"].map(id => ({ id, title_en: id }));
+  assert.deepEqual(items.slice().sort(L.byFile("Pack/1 - X")).map(i => i.id), ["b", "a", "c", "z"]);
+  assert.equal(L.fileNo(L.folderFile("b", "Pack/1 - X")), "02");
+  assert.equal(L.fileNo(L.folderFile("c", "Pack")), "");
+  assert.equal(L.folderFile("b", "Other"), "");
+  assert.equal(L.folderFile("b", null), "1 - X/02 Maki 2024.pdf");
+  const rows = PR.catTree.rows(["Pack"], items.map(i => ({ ...i, tags: ["Pack"] })), { open: () => true, sort: (c, p) => p.slice().sort(L.byFile(c)) });
+  assert.deepEqual(Array.from(rows, r => r.item?.id).filter(Boolean), ["b", "a", "c", "z"]);
+});

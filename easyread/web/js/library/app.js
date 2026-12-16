@@ -144,6 +144,7 @@
     if (q) list = list.filter((i) => [i.display_title, i.title_zh, i.title_en, i.authors, i.venue, i.arxiv, i.abstract, (i.tags || []).join(" "), i.year]
       .join(" ").toLowerCase().includes(q));
     const key = { opened: (i) => i.last_opened || i.added, added: (i) => i.added, year: (i) => String(i.year || ""), title: (i) => PR.titles(i).main };
+    if (L.sort === "file" && L.byFile) return list.sort(L.byFile(L.tag));
     const k = key[L.sort] || key.opened;
     list.sort((a, b) => (L.sort === "title" ? String(k(a)).localeCompare(String(k(b)), "zh") : String(k(b)).localeCompare(String(k(a)))));
     return list;
@@ -186,7 +187,8 @@
     const picked = L.picked.has(i.id);
     return '<div class="row' + (L.selected === i.id ? " on" : "") + (picked ? " picked" : "") + '" data-id="' + i.id + '" role="option" draggable="true"' + (L.picking ? ' aria-selected="' + picked + '"' : "") + ">" +
       '<span class="pick" data-pick title="' + PR.t("勾选（批量操作）") + '">' + PR.icon("check", "sm") + "</span>" + thumb +
-      '<div><div class="t1">' + (i.starred ? '<span class="star">' + PR.icon("star") + "</span>" : "") + "<span>" + (!i.display_title && PR.titleHtml ? PR.titleHtml(title) : PR.esc(title)) + "</span></div>" + sub +
+      '<div><div class="t1">' + (i.starred ? '<span class="star">' + PR.icon("star") + "</span>" : "") +
+      (L.fileNoHtml && (L.tag || L.view.startsWith("project-") || L.sort === "file") ? L.fileNoHtml(L.folderFile(i.id, L.tag)) : "") + "<span>" + (!i.display_title && PR.titleHtml ? PR.titleHtml(title) : PR.esc(title)) + "</span></div>" + sub +
       '<div class="t3">' + bits.map((b) => "<span>" + PR.esc(String(b)) + "</span>").join("<span>·</span>") + tags + "</div></div>" +
       '<div class="side-info">' + statusPill(i) + prog + L.jobLine(i) + notes + "</div></div>";
   }
@@ -272,7 +274,7 @@
     L.view = L.VIEWS.some((v) => v[0] === state.view) ? state.view : "all";
     L.tag = state.tag && L.cats().includes(state.tag) ? state.tag : null;
     L.q = state.q;
-    L.sort = ["opened", "added", "year", "title"].includes(state.sort) ? state.sort : "opened";
+    L.sort = ["opened", "added", "year", "title", "file"].includes(state.sort) ? state.sort : "opened";
     PR.$("#q").value = L.q;
     PR.$("#sort").value = L.sort;
     L.selected = filtered().some((i) => i.id === state.paper) ? state.paper : null;
