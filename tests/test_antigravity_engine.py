@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from easyread import chat_models, chat_options, cli_models, config, detect, engines, usage
+from easyread import chat, chat_models, chat_options, cli_models, config, detect, engines, usage
 
 
 class AntigravityEngineTest(unittest.TestCase):
@@ -92,6 +92,15 @@ class AntigravityEngineTest(unittest.TestCase):
                 mock.patch("easyread.engines.antigravity_path", return_value="/x/agy"), \
                 mock.patch("easyread.cli_models.subprocess.run", side_effect=OSError("boom")):
             self.assertEqual(cli_models.antigravity()["models"], [])
+
+    def test_page_images_are_opened_by_agy(self):
+        self.assertEqual(engines.image_mode({"engine": "antigravity"}), "claude")
+        with mock.patch("easyread.netcheck.problem", return_value=""), \
+                mock.patch("easyread.engines.run", return_value="ok") as run:
+            out = list(chat.stream({"engine": "antigravity", "antigravity": {}}, "Question", Path("."), None,
+                                   images=[Path("/lib/chat-media/a.png")]))
+        self.assertEqual(out, ["ok"])
+        self.assertIn(str(Path("/lib/chat-media/a.png")), run.call_args.args[1])
 
     def test_chat_models_engine_cfg(self):
         cfg = config.load()

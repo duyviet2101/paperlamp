@@ -74,9 +74,9 @@ def _run(cfg: dict, prompt: str, cwd: Path, images: list[Path] | None, cancel: t
 
 
 def image_mode(cfg: dict) -> str:
-    """提示词里怎么说原页图：claude 自己用 Read 读；codex 和能看图的接口作为附件；其余没有图。"""
+    """提示词里怎么说原页图：claude、antigravity 自己用读文件工具看；codex 和能看图的接口作为附件；其余没有图。"""
     engine = cfg.get("engine")
-    if engine == "claude":
+    if engine in ("claude", "antigravity"):  # both open the page image files themselves
         return "claude"
     if engine == "codex" or (engine == "openai" and cfg["openai"].get("vision")):
         return "attached"
