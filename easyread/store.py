@@ -16,6 +16,7 @@ import math
 import os
 import re
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,7 +55,7 @@ def read_json(path: Path, default=None):
 
 def write_json_atomic(path: Path, data) -> None:
     path = Path(path)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{time.monotonic_ns()}.tmp")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
     for attempt in range(10):
         try:
             with open(tmp, "w", encoding="utf-8", newline="\n") as f:
