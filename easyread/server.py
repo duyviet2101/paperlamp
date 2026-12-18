@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, answer_styles, figures, chat, chat_models, chat_store, cli_models, config, detect, documents, engines, i18n, langs, notehelp, open_link, paperdata, pdfwork, prefs, settings_api, trash, library_api, translate_api, updates, usage, wsock, jobs_api, presets as api_presets
+from . import __version__, answer_styles, citation_resolve, figures, chat, chat_models, chat_store, cli_models, config, detect, documents, engines, i18n, langs, notehelp, open_link, paperdata, pdfwork, prefs, settings_api, trash, library_api, translate_api, updates, usage, wsock, jobs_api, presets as api_presets
 from .bulk import api as bulk_api
 from .bulk.folder_watch import FolderWatch
 from .research import api as research_api
@@ -610,15 +610,21 @@ class Handler(BaseHTTPRequestHandler):
                     ref, citation_text = body.get("ref", ""), body.get("citation_text", "")
                     if not isinstance(ref, str) or not isinstance(citation_text, str):
                         return self._json(400, {"error": "invalid citation source"})
+                    resolved = None
                     if ref or not citation_text:
                         try:
                             data, name, meta = lib.fetch(ref)
                         except sources.SourceError:
                             if not citation_text:
                                 raise
-                            data, name, meta = sources.fetch_cited_text(citation_text)
+                            resolved = citation_resolve.resolve_citation(citation_text[:2000])
                     else:
-                        data, name, meta = sources.fetch_cited_text(citation_text)
+                        resolved = citation_resolve.resolve_citation(citation_text[:2000])
+                    if resolved and resolved["status"] == "candidates":  # let the reader pick (PaperRead 1cecf1e)
+                        return self._json(200, {"needs_choice": True, "message": resolved["message"],
+                                                "candidates": resolved["candidates"]})
+                    if resolved:
+                        data, name, meta = resolved["result"]
                     translate = body.get("translate") is True
                     ref_id, fingerprint = str(body.get("ref_id", "")), str(body.get("fingerprint", ""))
                 else:

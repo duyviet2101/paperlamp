@@ -512,3 +512,15 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .figure-translation { margin-top: 8px; padding: 8px 12px; border-radius: 6px; background: var(--surface-2, var(--bg)); border: 1px solid var(--rule); font-size: .92em; }
 .figure-translation-label { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
 .fig-missing { display: inline-flex; align-items: center; justify-content: center; padding: 14px 18px; border-radius: 8px; border: 1px dashed var(--rule); background: var(--surface-2, var(--bg)); color: var(--ink-2); cursor: pointer; font: inherit; }
+.citation-import .field { display: grid; gap: 6px; }
+.ci-candidates { display: grid; gap: 8px; margin: 10px 0 12px; max-height: 260px; overflow-y: auto; }
+.ci-candidates[hidden] { display: none; }
+.ci-cand { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface-2, var(--bg)); }
+.ci-cand-head { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
+.ci-cand-title { font-size: 13px; line-height: 1.45; color: var(--ink); }
+.ci-cand-meta { font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+.ci-cand-source { font-size: 11px; color: var(--ink-3); }
+.ci-cand-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ci-badge { flex-shrink: 0; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-2); }
+.ci-badge-arxiv, .ci-badge-oa { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ci-badge-none { background: var(--surface); color: var(--ink-3); }

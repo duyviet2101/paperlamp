@@ -3161,5 +3161,15 @@
   "导出失败：": "Export failed: ",
   "找不到 LaTeX 排版程序 Tectonic。可以改为导出 LaTeX 源文件（.zip），用 Overleaf 编译。": "The LaTeX engine Tectonic was not found. You can export the LaTeX source (.zip) instead and compile it on Overleaf.",
   "LaTeX 排版超时。": "LaTeX typesetting timed out.",
-  "LaTeX 排版失败：{msg}": "LaTeX typesetting failed: {msg}"
+  "LaTeX 排版失败：{msg}": "LaTeX typesetting failed: {msg}",
+  "公開 PDF": "Open Access PDF",
+  "找到了《{title}》，但沒有找到公開的 PDF。可開啟論文頁取得，或直接拖入 PDF。": "Found “{title}”, but no public PDF was found. Open the paper page to download it or drop a PDF here.",
+  "找到以下可能相符的論文，請選擇要匯入的版本。": "Found possible matching papers. Choose one to import.",
+  "未找到可確認的論文，請提供連結或 PDF。": "Could not identify this paper. Provide a link or PDF.",
+  "未找到可自動下載的 PDF，可開啟下列候選頁面確認或手動提供連結。": "No auto-downloadable PDF was found. Check the candidate pages below or provide a link or PDF.",
+  "沒有公開的 PDF 連結": "No public PDF link found",
+  "無公開 PDF": "No public PDF",
+  "選擇並入庫": "Select & import",
+  "選擇並翻譯": "Select & translate",
+  "開啟論文頁": "Open paper page"
 }

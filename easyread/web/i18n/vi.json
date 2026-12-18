@@ -3161,5 +3161,15 @@
   "导出失败：": "Xuất thất bại: ",
   "找不到 LaTeX 排版程序 Tectonic。可以改为导出 LaTeX 源文件（.zip），用 Overleaf 编译。": "Không tìm thấy trình dàn trang LaTeX Tectonic. Bạn có thể xuất mã nguồn LaTeX (.zip) rồi biên dịch trên Overleaf.",
   "LaTeX 排版超时。": "Dàn trang LaTeX quá thời gian.",
-  "LaTeX 排版失败：{msg}": "Dàn trang LaTeX thất bại: {msg}"
+  "LaTeX 排版失败：{msg}": "Dàn trang LaTeX thất bại: {msg}",
+  "公開 PDF": "PDF công khai",
+  "找到了《{title}》，但沒有找到公開的 PDF。可開啟論文頁取得，或直接拖入 PDF。": "Đã tìm thấy “{title}” nhưng không có PDF công khai. Hãy mở trang bài báo để tải, hoặc kéo thả PDF vào đây.",
+  "找到以下可能相符的論文，請選擇要匯入的版本。": "Tìm thấy các bài có thể khớp. Hãy chọn bài cần nhập.",
+  "未找到可確認的論文，請提供連結或 PDF。": "Không tìm được bài báo chắc chắn khớp. Hãy cung cấp liên kết hoặc PDF.",
+  "未找到可自動下載的 PDF，可開啟下列候選頁面確認或手動提供連結。": "Không có PDF tải tự động được. Hãy mở các trang dưới đây để kiểm tra, hoặc tự dán liên kết.",
+  "沒有公開的 PDF 連結": "Không có liên kết PDF công khai",
+  "無公開 PDF": "Không có PDF công khai",
+  "選擇並入庫": "Chọn và thêm vào thư viện",
+  "選擇並翻譯": "Chọn và dịch",
+  "開啟論文頁": "Mở trang bài báo"
 }

@@ -12,6 +12,7 @@ function setup(importResult, choice = true, {cloud = false, consent = false} = {
   const nodes={
     '[data-ci-ref]':{value:'https://arxiv.org/abs/2301.12345',focus(){}},
     '[data-ci-status]':{textContent:'',after(){}},
+    '[data-ci-candidates]':{innerHTML:'',hidden:true},
     '[data-ci-add]':{disabled:false}, '[data-ci-file]':{disabled:false,click(){}}, '[data-ci-pdf]':{value:''},
   };
   const dialog={innerHTML:'',className:'', classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)},
@@ -114,4 +115,27 @@ test('a slow first selection cannot replace the newer reference', async () => {
   pending[0]({references:[{id:'1', text:'stale choice'}]});
   await first;
   assert.deepEqual(imports, ['second choice']);
+});
+
+test('catalog candidates are offered when no PDF is found automatically, and picking one imports it', async () => {
+  let picked = false;
+  const ui = setup((path, opts) => {
+    if (opts.body.ref === 'arXiv:2104.00001') { picked = true; return {id:'chosen', new:true}; }
+    return {needs_choice:true, message:'Choose one', candidates:[
+      {title:'Paper <A>', authors:'Doe', year:'2021', venue:'arXiv', has_pdf:true, pdf_kind:'arxiv', pdf_ref:'arXiv:2104.00001',
+       page_url:'https://arxiv.org/abs/2104.00001', source:'arXiv'},
+      {title:'Paywalled', has_pdf:false, page_url:'javascript:alert(1)'}]};
+  });
+  await ui.PR.importCitation('paperA','17');
+  const box = ui.nodes['[data-ci-candidates]'];
+  assert.ok(ui.classes.has('open'));
+  assert.equal(ui.nodes['[data-ci-status]'].textContent, 'Choose one');
+  assert.equal(box.hidden, false);
+  assert.match(box.innerHTML, /Paper &lt;A>/);
+  assert.match(box.innerHTML, /data-ref="arXiv:2104.00001"/);
+  assert.doesNotMatch(box.innerHTML, /javascript:/);
+  ui.listeners.click({target:{closest:sel => sel === '[data-ci-pick]' ? {dataset:{ref:'arXiv:2104.00001'}} : null}});
+  await tick(); await tick();
+  assert.ok(picked);
+  assert.equal(ui.calls.at(-1).opts.body.ref, 'arXiv:2104.00001');
 });
