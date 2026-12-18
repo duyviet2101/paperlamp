@@ -3145,5 +3145,21 @@
   "PDF 尚未下载完整或文件已损坏": "Tệp PDF chưa tải xong hoặc bị hỏng",
   "项目文件夹与文献库目录不能互相包含": "Thư mục liên kết và thư mục thư viện không thể lồng vào nhau",
   "请选择与文献库及其他自动导入目录互不包含的文件夹": "Hãy chọn thư mục không chồng chéo với thư viện hoặc thư mục tự nhập khác",
-  "请选择是否启用项目文件夹": "Vui lòng chọn bật hoặc tắt thư mục liên kết"
+  "请选择是否启用项目文件夹": "Vui lòng chọn bật hoặc tắt thư mục liên kết",
+  "导出 PDF（LaTeX 排版）": "Xuất PDF (dàn trang LaTeX)",
+  "导出 PDF（LaTeX 排版）…": "Xuất PDF (dàn trang LaTeX)…",
+  "内容": "Nội dung",
+  "只要译文": "Chỉ bản dịch",
+  "只要原文": "Chỉ bản gốc",
+  "译文在前": "Bản dịch trước",
+  "原文在前": "Bản gốc trước",
+  "格式": "Định dạng",
+  "LaTeX 源文件（.zip，可在 Overleaf 打开）": "Mã nguồn LaTeX (.zip, mở được trên Overleaf)",
+  "上一份 PDF 还在排版，请稍候": "PDF trước vẫn đang dàn trang, vui lòng chờ",
+  "正在用 LaTeX 排版，长论文可能要一两分钟…": "Đang dàn trang bằng LaTeX, bài dài có thể mất một hai phút…",
+  "已导出": "Đã xuất",
+  "导出失败：": "Xuất thất bại: ",
+  "找不到 LaTeX 排版程序 Tectonic。可以改为导出 LaTeX 源文件（.zip），用 Overleaf 编译。": "Không tìm thấy trình dàn trang LaTeX Tectonic. Bạn có thể xuất mã nguồn LaTeX (.zip) rồi biên dịch trên Overleaf.",
+  "LaTeX 排版超时。": "Dàn trang LaTeX quá thời gian.",
+  "LaTeX 排版失败：{msg}": "Dàn trang LaTeX thất bại: {msg}"
 }

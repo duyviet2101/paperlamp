@@ -59,6 +59,10 @@ def main() -> None:
                     str(ROOT / "scripts" / "backend_entry.py")]
     subprocess.run(cmd, cwd=ROOT, check=True)
     bundle = OUT / "easyread-backend" if sys.platform == "darwin" else OUT
+    # LaTeX engine for PDF export; easyread/latex_export.py looks for it in backend/tools.
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from fetch_tectonic import fetch
+    fetch(OUT / "tools")
     print(f"后端已生成：{bundle / ('easyread-backend.exe' if os.name == 'nt' else 'easyread-backend')}")
 
 

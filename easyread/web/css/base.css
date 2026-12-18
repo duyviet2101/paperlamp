@@ -209,6 +209,12 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .confirm .cf-body { margin-top: 5px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 .confirm .cf-input { width: 100%; margin-top: 10px; box-sizing: border-box; }
 .confirm .cf-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* 导出 PDF 弹框（js/common/pdf-export.js） */
+.pdf-export { width: min(360px, calc(100vw - 16px)); }
+.pdf-export .pe-group { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.pdf-export .pe-group[hidden] { display: none; }
+.pdf-export .pe-label { width: 100%; color: var(--ink-3); font-size: 12px; }
+.pdf-export .pe-opt { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .btn.danger-fill { background: var(--danger); color: #fff; }
 .btn.danger-fill:hover { background: var(--danger); opacity: .9; }
 .menu-list button, .menu-list a { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 10px; border-radius: 7px; font-size: 13.5px; color: var(--ink-2); text-align: left; text-decoration: none; }

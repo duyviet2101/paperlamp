@@ -446,6 +446,15 @@ class Handler(BaseHTTPRequestHandler):
                 lang = parse_qs(url.query).get("lang", [None])[0]
                 out = build(ws, mobile=parse_qs(url.query).get("mobile") == ["1"], lang=lang)
                 return self._download(out.read_bytes(), out.name, "text/html; charset=utf-8")
+            if action == "latex":  # LaTeX-typeset PDF, or its .tex source as a zip (see latex_export)
+                from . import latex_export
+                q = parse_qs(url.query)
+                fmt = "tex" if q.get("fmt") == ["tex"] else "pdf"
+                try:
+                    data, name = latex_export.export(ws, (q.get("mode") or ["both"])[0], (q.get("order") or ["translation"])[0], fmt)
+                except latex_export.ExportError as e:
+                    return self._json(422, {"error": str(e)})
+                return self._download(data, name, "application/pdf" if fmt == "pdf" else "application/zip")
             if action == "part" and len(parts) > 5 and parts[5] in ("paper", "discussion", "reader", "layout", "job", "item"):
                 return self._json(200, {"data": ws.load(parts[5]), "version": ws.versions()[parts[5]]})
         if path.startswith("/p/"):

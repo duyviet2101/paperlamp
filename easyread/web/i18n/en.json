@@ -3145,5 +3145,21 @@
   "PDF 尚未下载完整或文件已损坏": "The PDF is incomplete or corrupted",
   "项目文件夹与文献库目录不能互相包含": "A linked folder and the library directory cannot contain each other",
   "请选择与文献库及其他自动导入目录互不包含的文件夹": "Choose a folder that does not overlap the library or another watched folder",
-  "请选择是否启用项目文件夹": "Please specify whether the linked folder is enabled"
+  "请选择是否启用项目文件夹": "Please specify whether the linked folder is enabled",
+  "导出 PDF（LaTeX 排版）": "Export PDF (LaTeX)",
+  "导出 PDF（LaTeX 排版）…": "Export PDF (LaTeX)…",
+  "内容": "Content",
+  "只要译文": "Translation only",
+  "只要原文": "Original only",
+  "译文在前": "Translation first",
+  "原文在前": "Original first",
+  "格式": "Format",
+  "LaTeX 源文件（.zip，可在 Overleaf 打开）": "LaTeX source (.zip, opens in Overleaf)",
+  "上一份 PDF 还在排版，请稍候": "The previous PDF is still being typeset, please wait",
+  "正在用 LaTeX 排版，长论文可能要一两分钟…": "Typesetting with LaTeX; a long paper can take a minute or two…",
+  "已导出": "Exported",
+  "导出失败：": "Export failed: ",
+  "找不到 LaTeX 排版程序 Tectonic。可以改为导出 LaTeX 源文件（.zip），用 Overleaf 编译。": "The LaTeX engine Tectonic was not found. You can export the LaTeX source (.zip) instead and compile it on Overleaf.",
+  "LaTeX 排版超时。": "LaTeX typesetting timed out.",
+  "LaTeX 排版失败：{msg}": "LaTeX typesetting failed: {msg}"
 }
