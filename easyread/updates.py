@@ -11,6 +11,7 @@ import re
 import threading
 import time
 import urllib.request
+from http.client import HTTPException
 
 from . import __version__, config, http
 from .log import log
@@ -37,10 +38,25 @@ def newer(latest: str, current: str = __version__) -> bool:
 
 
 def _fetch() -> dict:
-    req = urllib.request.Request(API, headers={"Accept": "application/vnd.github+json", "User-Agent": f"PaperLamp/{__version__}"})
-    with http.urlopen(req, timeout=8) as r:
-        rel = json.loads(r.read())
-    return {"latest": (rel.get("tag_name") or "").lstrip("v"), "url": rel.get("html_url") or f"https://github.com/{REPO}/releases/latest",
+    releases = f"https://github.com/{REPO}/releases"
+    headers = {"User-Agent": f"PaperLamp/{__version__}"}
+    req = urllib.request.Request(API, headers={**headers, "Accept": "application/vnd.github+json"})
+    try:
+        with http.urlopen(req, timeout=8) as r:
+            rel = json.loads(r.read())
+        if not isinstance(rel, dict) or not isinstance(rel.get("tag_name"), str) or not rel["tag_name"]:
+            raise ValueError("missing release tag")
+    except (OSError, HTTPException, ValueError) as exc:
+        # The API is rate limited or unreachable: follow the releases/latest redirect instead (port EasyRead 9ce4c64).
+        log.info("release API failed, trying the releases page: %s", exc)
+        req = urllib.request.Request(f"{releases}/latest", headers=headers, method="HEAD")
+        with http.urlopen(req, timeout=5) as r:
+            url = r.geturl()
+        match = re.fullmatch(re.escape(releases) + r"/tag/v([0-9]+\.[0-9]+\.[0-9]+)", url)
+        if not match:
+            raise ValueError("unexpected release URL")
+        return {"latest": match[1], "url": url, "notes": "", "published": ""}
+    return {"latest": rel["tag_name"].lstrip("v"), "url": rel.get("html_url") or f"{releases}/latest",
             "notes": (rel.get("body") or "")[:6000], "published": rel.get("published_at") or ""}
 
 
