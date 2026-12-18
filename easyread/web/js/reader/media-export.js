@@ -25,6 +25,12 @@
     return rows.map(row => row.map(cell).join("\t")).join("\r\n");
   }
 
+  // Saved tables are CSV so spreadsheet apps open them directly; copying stays tab-separated for pasting.
+  function tableCsv(rows) {
+    return tableText(rows).split("\r\n").map(line => line.split("\t")
+      .map(v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(",")).join("\r\n");
+  }
+
   PR.mediaExportItems = function (block, host, target) {
     if (!host || !block) return [];
     const figure = block.type === "figure";
@@ -40,7 +46,7 @@
       if (!rows.some(row => row.some(cell => String(cell ?? "").trim()))) return [];
     } else return [];
 
-    const filename = (block.type + "-" + (block.num || block.id)).replace(/[^\w.-]+/g, "_") + (figure ? ".png" : ".tsv");
+    const filename = (block.type + "-" + (block.num || block.id)).replace(/[^\w.-]+/g, "_") + (figure ? ".png" : ".csv");
     return [
       { label: figure ? PR.t("复制图片") : PR.t("复制表格"), icon: "copy", fn: async () => {
         try {
@@ -55,7 +61,7 @@
       } },
       { label: figure ? PR.t("保存图片") : PR.t("保存表格"), icon: "download", fn: async () => {
         try {
-          const blob = figure ? await png(image) : new Blob(["\ufeff", tableText(rows)], { type: "text/tab-separated-values;charset=utf-8" });
+          const blob = figure ? await png(image) : new Blob(["\ufeff", tableCsv(rows)], { type: "text/csv;charset=utf-8" });
           await PR.saveBlob(filename, blob);
         } catch (error) { PR.toast(PR.t("匯出失敗：{msg}", { msg: PR.esc(PR.errorText(error)) })); }
       } },

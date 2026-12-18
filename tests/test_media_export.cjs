@@ -40,9 +40,9 @@ test("media menus copy and save the displayed crop and full structured table", a
   assert.equal(files[0].name, "figure-3.png");
   assert.equal(files[0].blob, png);
   assert.equal(writes[1], "Method\tScore\r\nBest case\t-1.2e-3\r\n'=1+2\t'-1+2\r\n'@SUM(1)\t'+cmd");
-  assert.equal(files[1].name, "table-2.1.tsv");
+  assert.equal(files[1].name, "table-2.1.csv");
   assert.deepEqual(Buffer.from(await files[1].blob.arrayBuffer()).subarray(0, 3), Buffer.from([0xef, 0xbb, 0xbf]));
-  assert.equal(await files[1].blob.text(), writes[1]);
+  assert.equal(await files[1].blob.text(), "Method,Score\r\nBest case,-1.2e-3\r\n'=1+2,'-1+2\r\n'@SUM(1),'+cmd");
   assert.equal(PR.mediaExportItems({ type: "table" }, host).length, 0);
   assert.equal(PR.mediaExportItems({ type: "figure" }, { querySelectorAll: () => [] }).length, 0);
 });
