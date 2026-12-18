@@ -80,6 +80,18 @@ class LatexExportTest(unittest.TestCase):
         self.assertIn(r"\texttt{line 1 line 2} & $\displaystyle x$ \\", tex)
         self.assertNotIn("verbatim", tex)
 
+    def test_layouts_set_size_spacing_and_margins(self):
+        ws = self.ws(paper([{"id": "p", "type": "para", "en": "Hi", "zh": "Chào"}]))
+        reading = L.latex_source(ws, "both")[0]
+        self.assertIn(r"\documentclass[12pt,a4paper]{article}", reading)
+        self.assertIn(r"\linespread{1.2}", reading)
+        self.assertIn(r"\newcommand{\altstyle}{\color{black!60}}", reading)
+        self.assertIn("right=6.5cm", L.latex_source(ws, "both", layout="notes")[0])
+        compact = L.latex_source(ws, "both", layout="compact")[0]
+        self.assertIn(r"\documentclass[11pt,a4paper]{article}", compact)
+        self.assertIn(r"\small", compact)
+        self.assertEqual(L.latex_source(ws, "both", layout="bogus")[0], reading)
+
     def test_owner_maps_lines_to_blocks(self):
         ws = self.ws(paper([{"id": "p7", "type": "para", "en": "e", "zh": "Dòng"}]))
         tex, _, owner = L.latex_source(ws, "translation")

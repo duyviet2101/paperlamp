@@ -23,6 +23,12 @@ from .i18n import tr
 from .store import Workspace
 
 MODES = ("both", "translation", "original")
+# Page layouts: font size, line spread, page margins (geometry options), style of the second language, paragraph gap.
+LAYOUTS = {
+    "reading": ("12pt", "1.2", "margin=2.5cm", r"\color{black!60}", "0.7em"),  # default: on screen or a tablet
+    "notes": ("12pt", "1.2", "top=2.5cm,bottom=2.5cm,left=2cm,right=6.5cm", r"\color{black!60}", "0.7em"),  # room for annotations
+    "compact": ("11pt", "1.0", "margin=2.2cm", r"\small\color{black!62}", "0.45em"),  # fewest pages, for printing
+}
 _CJK_TARGETS = {"zh", "zh-hans", "zh-hant", "zh-cn", "zh-tw", "ja", "ko"}
 _SPECIAL = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
             "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
@@ -64,8 +70,9 @@ def _label(key: str) -> str:
 
 
 class _Doc:
-    def __init__(self, ws: Workspace, paper: dict, mode: str, order: str, safe: set[str]):
+    def __init__(self, ws: Workspace, paper: dict, mode: str, order: str, safe: set[str], layout: str = "reading"):
         self.ws, self.paper, self.mode, self.order, self.safe = ws, paper, mode, order, safe
+        self.layout = layout if layout in LAYOUTS else "reading"
         self.lines: list[str] = []
         self.owner: list[str] = []  # block id of every output line, to map TeX errors back to blocks
         self.images: dict[str, Path] = {}
@@ -270,7 +277,7 @@ class _Doc:
         blocks = self.paper.get("blocks", [])
         cjk = str(meta.get("target") or "").lower() in _CJK_TARGETS or any(_CJK_CHARS.search(str(b.get("zh") or "")) for b in blocks[:60])
         self.block = "_title"
-        self.emit(_preamble(cjk and self.mode != "original"))
+        self.emit(_preamble(cjk and self.mode != "original", self.layout))
         self.emit(r"\begin{document}")
         title, alt_title = self.pair(meta.get("title_en"), meta.get("title_zh"))
         self.emit(r"\begin{center}{\LARGE\bfseries " + self.inline(title) + r"\par}")
@@ -297,15 +304,17 @@ class _Doc:
         return "\n".join(self.lines) + "\n"
 
 
-def _preamble(cjk: bool) -> str:
+def _preamble(cjk: bool, layout: str = "reading") -> str:
+    size, spread, margins, alt, gap = LAYOUTS.get(layout, LAYOUTS["reading"])
     cjk_fonts = r"""\usepackage{xeCJK}
 \IfFontExistsTF{PingFang SC}{\setCJKmainfont{PingFang SC}}{%
  \IfFontExistsTF{Microsoft YaHei}{\setCJKmainfont{Microsoft YaHei}}{%
   \IfFontExistsTF{Noto Sans CJK SC}{\setCJKmainfont{Noto Sans CJK SC}}{}}}
 """ if cjk else ""
     return r"""% Exported by PaperLamp. Compile with XeLaTeX (Overleaf: Menu > Compiler > XeLaTeX) or Tectonic.
-\documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.2cm]{geometry}
+\documentclass[""" + size + r""",a4paper]{article}
+\usepackage[""" + margins + r"""]{geometry}
+\linespread{""" + spread + r"""}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{fontspec}
 \usepackage{unicode-math}
@@ -317,10 +326,10 @@ def _preamble(cjk: bool) -> str:
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \usepackage{bookmark}
-\setlength{\parskip}{0.45em}
+\setlength{\parskip}{""" + gap + r"""}
 \setlength{\parindent}{0pt}
 \emergencystretch=2em
-\newcommand{\altstyle}{\small\color{black!62}}
+\newcommand{\altstyle}{""" + alt + r"""}
 \newenvironment{alttext}{\par\vspace{-0.3em}\begingroup\altstyle\leftskip=0.9em}{\par\endgroup\vspace{0.3em}}
 \newenvironment{captiontext}{\par\begingroup\small\leftskip=1.5em\rightskip=1.5em}{\par\endgroup\medskip}
 \providecommand{\R}{\mathbb{R}}\providecommand{\N}{\mathbb{N}}\providecommand{\Z}{\mathbb{Z}}
@@ -332,11 +341,11 @@ def _preamble(cjk: bool) -> str:
 
 
 def latex_source(ws: Workspace, mode: str = "both", order: str = "translation",
-                 safe: set[str] | None = None) -> tuple[str, dict[str, Path], list[str]]:
+                 safe: set[str] | None = None, layout: str = "reading") -> tuple[str, dict[str, Path], list[str]]:
     """(document, {figure path inside the document: image file}, block id of every line)."""
     if mode not in MODES:
         raise ExportError(f"unknown mode {mode!r}")
-    doc = _Doc(ws, ws.load("paper") or {}, mode, "original" if order == "original" else "translation", safe or set())
+    doc = _Doc(ws, ws.load("paper") or {}, mode, "original" if order == "original" else "translation", safe or set(), layout)
     return doc.build(), doc.images, doc.owner
 
 
@@ -372,11 +381,11 @@ def file_stem(ws: Workspace, mode: str) -> str:
 
 
 def export(ws: Workspace, mode: str = "both", order: str = "translation", fmt: str = "pdf",
-           timeout: int = 240) -> tuple[bytes, str]:
+           timeout: int = 240, layout: str = "reading") -> tuple[bytes, str]:
     """(file bytes, file name). fmt "pdf", or "tex" for a zip of paper.tex and its figures (for Overleaf)."""
     stem = file_stem(ws, mode)
     safe: set[str] = set()
-    tex, images, owner = latex_source(ws, mode, order, safe)
+    tex, images, owner = latex_source(ws, mode, order, safe, layout)
     with tempfile.TemporaryDirectory(prefix="paperlamp-latex-") as tmp:
         work = Path(tmp)
         if fmt == "tex":
@@ -401,7 +410,7 @@ def export(ws: Workspace, mode: str = "both", order: str = "translation", fmt: s
             if not culprits:
                 break
             safe |= culprits
-            tex, images, owner = latex_source(ws, mode, order, safe)
+            tex, images, owner = latex_source(ws, mode, order, safe, layout)
         if pdf is None:
             detail = "\n".join(line for line in log.splitlines() if "error" in line.lower())[-600:] or log[-600:]
             raise ExportError(tr("LaTeX 排版失败：{msg}", msg=detail))

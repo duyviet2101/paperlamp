@@ -3171,5 +3171,9 @@
   "無公開 PDF": "No public PDF",
   "選擇並入庫": "Select & import",
   "選擇並翻譯": "Select & translate",
-  "開啟論文頁": "Open paper page"
+  "開啟論文頁": "Open paper page",
+  "版式": "Layout",
+  "易读（大字、行距宽）": "Easy reading (larger text, more line spacing)",
+  "右侧留宽边，方便批注": "Wide right margin for notes",
+  "紧凑（页数少，适合打印）": "Compact (fewer pages, for printing)"
 }
