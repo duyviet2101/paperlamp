@@ -4,7 +4,7 @@ PaperRead forked from EasyRead (Edwardxlai/easyread) at `1fef04f` (EasyRead 1.3.
 EasyRead moved its modules into sub-packages, so the histories cannot be merged; changes are ported commit by
 commit with `scripts/local_port_easyread.py` (path-mapped three-way merge) or by hand.
 
-<!-- synced-through: ce72c83 -->
+<!-- synced-through: 16dc142 -->
 **Reviewed through:** EasyRead `ce72c83` (through 2026-12-07). `scripts/local-update.sh` lists EasyRead commits
 after this marker; review them, port what is useful, then move the marker.
 
@@ -100,12 +100,14 @@ local PDFs, #94 LaTeX titles, #142 fullscreen paper notes, #113 rich-text notes 
 diagnostics, `bdefbcd` JSON read retry, `053f727` author-year cite labels (its `.refs li.plain` CSS was added locally, LOCAL_PATCHES 10), `5673123` internal references,
 tabs, figure zoom, chat file attachments, AI answer Markdown export, Zotero / folder import.
 In `3cd21f5..ce72c83`: `6b4e542`, `d9c38b1`, `42344e5`, `eb6b275` (formula/listing/table-indentation/truncation recovery in PaperRead 1.5.4) and `b5382e5` (unified sidebar section).
+In `ce72c83..16dc142`: `f453fe0` (figure crops), `55e3e26` (atomic-write temp names), `9ce4c64` (update check fallback), `e9f72fb` (dock tab events).
 
 ## Not applicable by design
 
 Earlier PaperRead releases used placeholders for figures and tables. PaperRead 1.5.4 has figure crops and
 structured tables with notes, including a manual recrop workflow. EasyRead-specific translated figure
 features (#120, #122 and the figure-text toggle from #104) and image notes (#127) remain outside this port.
+In `ce72c83..16dc142`: EPUB export (`1787abe`, `8a1edf4`; declined), Korean UI (`d8811ab`, `37a726c`), `1b8a8df` and `dc89e67` (Windows data-dir migration and read-only continuation, which PaperLamp does not have), release and merge commits.
 In `3cd21f5..ce72c83`: OpenCode/release/changelog/issue-form/CODEOWNERS/reverted or EasyRead-specific UI commits (`427e3d1`, `50e0fff`, `56526fa`, `e7cd684`, `f91559b`, `38d9849`, `ca73736`, `23b44d5`, `b8f1e95`, `5b6e216`, `f24b74e`, `ff9dcf9`, `b6da229`, `40b1dd7`, `83d3054`, `49d3683`, `d5d4fa6`, `0d0ddd3`, `3e9854a`, `267b717`, `7aacb98`, `2314503`, `66b24d5`, `7828ad1`, `456c5aa`, `2bed686`, `2422816`, `210e680`, `9cef7d8`, `7a0946e`, `81f0053`, `7a27682`, `2f7ecc3`, `361b0b4`, `03e5509`).
 
 ## Skipped (could be ported later)
@@ -119,3 +121,4 @@ In `3cd21f5..ce72c83`: OpenCode/release/changelog/issue-form/CODEOWNERS/reverted
 - `2f4f4f2`, `186a74b`: Electron interactive web-article archive/reader (static snapshots in `weblog/` cover web articles).
 - `d6cbb3d`, `537c8de`: inline editable Aa slider UI (PaperLamp keeps its own reader panel and zoom controls).
 - `3c9f990` Windows PyInstaller `onedir` change (deferred — no Windows build environment).
+- `d2a6cbb` + `556e86b` (#221): rich formula input in Ask AI and quoting AI answers. Depends on EasyRead's reworked selection pipeline (`math-marks.js`, `highlight-ranges.js`, `selection-text.js`, quote content in `anchor.js`), which PaperLamp's anchor.js and chat.js have diverged from (16 conflict hunks).
