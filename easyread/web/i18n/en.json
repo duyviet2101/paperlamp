@@ -3175,5 +3175,6 @@
   "版式": "Layout",
   "易读（大字、行距宽）": "Easy reading (larger text, more line spacing)",
   "右侧留宽边，方便批注": "Wide right margin for notes",
-  "紧凑（页数少，适合打印）": "Compact (fewer pages, for printing)"
+  "紧凑（页数少，适合打印）": "Compact (fewer pages, for printing)",
+  "不要参考文献": "Leave out the references"
 }

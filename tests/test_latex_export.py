@@ -92,6 +92,17 @@ class LatexExportTest(unittest.TestCase):
         self.assertIn(r"\small", compact)
         self.assertEqual(L.latex_source(ws, "both", layout="bogus")[0], reading)
 
+    def test_references_can_be_left_out_keeping_the_appendix(self):
+        p = paper([{"id": "r", "type": "references", "en": "References"},
+                   {"id": "a", "type": "heading", "level": 1, "en": "Appendix", "zh": "Phụ lục"}])
+        p["references"] = [{"id": "1", "text": "Smith. A cited work."}]
+        ws = self.ws(p)
+        self.assertIn("A cited work", L.latex_source(ws, "both")[0])
+        without = L.latex_source(ws, "both", refs=False)[0]
+        self.assertNotIn("A cited work", without)
+        self.assertNotIn("References", without)
+        self.assertIn("Phụ lục", without)
+
     def test_owner_maps_lines_to_blocks(self):
         ws = self.ws(paper([{"id": "p7", "type": "para", "en": "e", "zh": "Dòng"}]))
         tex, _, owner = L.latex_source(ws, "translation")

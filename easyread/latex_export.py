@@ -70,9 +70,11 @@ def _label(key: str) -> str:
 
 
 class _Doc:
-    def __init__(self, ws: Workspace, paper: dict, mode: str, order: str, safe: set[str], layout: str = "reading"):
+    def __init__(self, ws: Workspace, paper: dict, mode: str, order: str, safe: set[str], layout: str = "reading",
+                 refs: bool = True):
         self.ws, self.paper, self.mode, self.order, self.safe = ws, paper, mode, order, safe
         self.layout = layout if layout in LAYOUTS else "reading"
+        self.refs = refs  # False: leave out the reference list
         self.lines: list[str] = []
         self.owner: list[str] = []  # block id of every output line, to map TeX errors back to blocks
         self.images: dict[str, Path] = {}
@@ -295,6 +297,8 @@ class _Doc:
         handlers = {"heading": self.heading, "para": self.para, "math": self.math, "figure": self.figure,
                     "table": self.table, "list": self.list_, "references": self.references}
         for b in blocks:
+            if b.get("type") == "references" and not self.refs:
+                continue
             fn = handlers.get(b.get("type"))
             if fn:
                 self.block = str(b.get("id") or "")
@@ -341,11 +345,12 @@ def _preamble(cjk: bool, layout: str = "reading") -> str:
 
 
 def latex_source(ws: Workspace, mode: str = "both", order: str = "translation",
-                 safe: set[str] | None = None, layout: str = "reading") -> tuple[str, dict[str, Path], list[str]]:
+                 safe: set[str] | None = None, layout: str = "reading",
+                 refs: bool = True) -> tuple[str, dict[str, Path], list[str]]:
     """(document, {figure path inside the document: image file}, block id of every line)."""
     if mode not in MODES:
         raise ExportError(f"unknown mode {mode!r}")
-    doc = _Doc(ws, ws.load("paper") or {}, mode, "original" if order == "original" else "translation", safe or set(), layout)
+    doc = _Doc(ws, ws.load("paper") or {}, mode, "original" if order == "original" else "translation", safe or set(), layout, refs)
     return doc.build(), doc.images, doc.owner
 
 
@@ -381,11 +386,11 @@ def file_stem(ws: Workspace, mode: str) -> str:
 
 
 def export(ws: Workspace, mode: str = "both", order: str = "translation", fmt: str = "pdf",
-           timeout: int = 240, layout: str = "reading") -> tuple[bytes, str]:
+           timeout: int = 240, layout: str = "reading", refs: bool = True) -> tuple[bytes, str]:
     """(file bytes, file name). fmt "pdf", or "tex" for a zip of paper.tex and its figures (for Overleaf)."""
     stem = file_stem(ws, mode)
     safe: set[str] = set()
-    tex, images, owner = latex_source(ws, mode, order, safe, layout)
+    tex, images, owner = latex_source(ws, mode, order, safe, layout, refs)
     with tempfile.TemporaryDirectory(prefix="paperlamp-latex-") as tmp:
         work = Path(tmp)
         if fmt == "tex":
@@ -410,7 +415,7 @@ def export(ws: Workspace, mode: str = "both", order: str = "translation", fmt: s
             if not culprits:
                 break
             safe |= culprits
-            tex, images, owner = latex_source(ws, mode, order, safe, layout)
+            tex, images, owner = latex_source(ws, mode, order, safe, layout, refs)
         if pdf is None:
             detail = "\n".join(line for line in log.splitlines() if "error" in line.lower())[-600:] or log[-600:]
             raise ExportError(tr("LaTeX 排版失败：{msg}", msg=detail))

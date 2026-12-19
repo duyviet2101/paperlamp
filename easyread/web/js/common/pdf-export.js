@@ -10,7 +10,7 @@
   }
 
   function ask(at) {
-    const saved = Object.assign({ mode: "both", order: "translation", fmt: "pdf", layout: "reading" }, PR.ls.get(KEY, {}) || {});
+    const saved = Object.assign({ mode: "both", order: "translation", fmt: "pdf", layout: "reading", refs: true }, PR.ls.get(KEY, {}) || {});
     return new Promise((done) => {
       const box = PR.el("div", { class: "popover confirm pdf-export", role: "dialog" },
         '<div class="cf-title">' + PR.t("导出 PDF（LaTeX 排版）") + "</div>" +
@@ -21,6 +21,8 @@
         '<div class="pe-group"><div class="pe-label">' + PR.t("版式") + "</div>" +
         choice("layout", "reading", PR.t("易读（大字、行距宽）"), saved.layout) + choice("layout", "notes", PR.t("右侧留宽边，方便批注"), saved.layout) +
         choice("layout", "compact", PR.t("紧凑（页数少，适合打印）"), saved.layout) + "</div>" +
+        '<div class="pe-group"><label class="pe-opt"><input type="checkbox" name="refs"' + (saved.refs === false ? " checked" : "") + "> " +
+        PR.esc(PR.t("不要参考文献")) + "</label></div>" +
         '<div class="pe-group"><div class="pe-label">' + PR.t("格式") + "</div>" +
         choice("fmt", "pdf", "PDF", saved.fmt) + choice("fmt", "tex", PR.t("LaTeX 源文件（.zip，可在 Overleaf 打开）"), saved.fmt) + "</div>" +
         '<div class="cf-acts"><button class="btn sm" data-cf="no">' + PR.t("取消") + '</button><button class="btn sm accent" data-cf="ok">' + PR.t("导出") + "</button></div>");
@@ -36,7 +38,7 @@
       const finish = (ok) => {
         document.removeEventListener("keydown", onKey, true);
         document.removeEventListener("mousedown", onDown, true);
-        const result = ok ? { mode: value("mode"), order: value("order"), fmt: value("fmt"), layout: value("layout") } : null;
+        const result = ok ? { mode: value("mode"), order: value("order"), fmt: value("fmt"), layout: value("layout"), refs: !box.querySelector('input[name="refs"]').checked } : null;
         if (result) PR.ls.set(KEY, result);
         box.classList.remove("open");
         setTimeout(() => box.remove(), 150);
@@ -86,7 +88,7 @@
     busy = true;
     PR.toast(o.fmt === "pdf" ? PR.t("正在用 LaTeX 排版，长论文可能要一两分钟…") : PR.t("正在打包…"), null, 120000);
     try {
-      const res = await fetch("/api/p/" + encodeURIComponent(id) + "/latex?mode=" + o.mode + "&order=" + o.order + "&fmt=" + o.fmt + "&layout=" + encodeURIComponent(o.layout || "reading"));
+      const res = await fetch("/api/p/" + encodeURIComponent(id) + "/latex?mode=" + o.mode + "&order=" + o.order + "&fmt=" + o.fmt + "&layout=" + encodeURIComponent(o.layout || "reading") + "&refs=" + (o.refs === false ? "0" : "1"));
       if (!res.ok) {
         let msg = res.statusText;
         try { msg = (await res.json()).error || msg; } catch (_) { /* keep the status text */ }

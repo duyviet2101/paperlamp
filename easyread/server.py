@@ -452,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 fmt = "tex" if q.get("fmt") == ["tex"] else "pdf"
                 try:
                     data, name = latex_export.export(ws, (q.get("mode") or ["both"])[0], (q.get("order") or ["translation"])[0], fmt,
-                                                      layout=(q.get("layout") or ["reading"])[0])
+                                                      layout=(q.get("layout") or ["reading"])[0], refs=q.get("refs") != ["0"])
                 except latex_export.ExportError as e:
                     return self._json(422, {"error": str(e)})
                 return self._download(data, name, "application/pdf" if fmt == "pdf" else "application/zip")
